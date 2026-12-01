@@ -81,7 +81,17 @@ services:
       # hub の導線判定と object-types proxy の実行時設定を注入する。
       REFERENCE_APP_URL: ${REFERENCE_APP_URL:?REFERENCE_APP_URL is required}
       REFERENCE_OIDC_READY: ${REFERENCE_OIDC_READY:-false}
+      # d1350: reference の API ベース URL を backend へ渡す（未転送だと既定の
+      # `http://localhost:3001/api/v1` になり、本番コンテナでは**自分自身**の 3001 を叩いて
+      # 404 を握り潰す＝入場券失効通知と object-types proxy が一度も本物へ届かない）。
+      # 既定は共有 network `edge` 上の reference backend（alias `reference-backend`）。reference 側の
+      # ポートを変えた時は .env.production で上書きする。
+      REFERENCE_INTEGRATION_API_URL: ${REFERENCE_INTEGRATION_API_URL:-http://reference-backend:3001/api/v1}
       INTEGRATION_SERVICE_TOKEN: ${INTEGRATION_SERVICE_TOKEN:-}
+      # d1350: RP 起点ログアウトの戻り先も backend へ渡す（未転送だと main.ts の起動検査
+      # validateOidcRpSecretsInProduction が戻り先を見ないまま通り、本番で誤設定に気づけない）。
+      OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS: ${OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS:-}
+      OIDC_GMIS_POST_LOGOUT_REDIRECT_URIS: ${OIDC_GMIS_POST_LOGOUT_REDIRECT_URIS:-}
       # トランザクショナルメール（招待）。SMTP_HOST + MAIL_FROM が揃うと有効化（operational-policy §4/§7・ADR 0035）。
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

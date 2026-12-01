@@ -19,6 +19,8 @@ tmp/
 packages/**/.env
 # 開発用環境設定の控え（.env.bak-<日付> 等）。実値の写しなので作業ツリーに出さない（d965）。
 packages/**/.env.*
+# ただし「見本」は追跡する（実値ではなく、起動に必要な変数の一覧・どの値も placeholder）。
+!packages/**/.env.example
 # next dev が毎回書き出す案内（中身は生成物。frontend の作業規約は WORKING_RULES.md が持つ）。
 # next-env.d.ts は除外しない（d704 の判断: .next を指す形で追跡し、差分が出たら元へ戻す）。
 packages/frontend/AGENTS.md
@@ -55,7 +57,14 @@ packages/frontend/AGENTS.md
 
 # 開発エージェントライブUI検証の出力（スクショ等・コミット対象外）
 dev-ui-verify/
-.ui-evidence/
+# UI 証跡は既定で追跡しない（容量が大きく、決定ごとに消える前提）。
+.ui-evidence/*
+# ただし「決定の証跡として残す」と決めたものだけは追跡する（ui-verification-gate は
+# 後から開ける場所を要求する・d1356）。ディレクトリ単位で再包含するので、同じ決定の証跡を
+# 足す時は行を増やさなくてよい。新しい決定で残す時は、ここへ 1 行足す。
+!.ui-evidence/d1298/
+!.ui-evidence/d722/
+!.ui-evidence/d935/
 # scripts/ のアンダースコア始動 = 開発エージェントスクラッチ一式（UI Gate 証跡ステージング・curl ペイロード・使い捨て mjs 等。正本は Board・git add -A 誤コミット防止）
 scripts/_*
 

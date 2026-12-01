@@ -206,7 +206,11 @@ export function ColorTokensUsageBadDemo() {
   );
 }
 
-/** CRUD 一覧の共通骨格（一覧取得/toast=useCrudApi・削除確認=useDeleteConfirm+ConfirmDialog・状態=Badge）。 */
+/**
+ * CRUD 一覧の共通骨格（一覧取得/toast=useCrudApi・削除確認=useDeleteConfirm+ConfirmDialog・状態=Badge）。
+ * 本番画面からの採用は現状 0。ここに描くのは部品名と骨格の静的な見本で、useCrudApi は呼んでいない
+ * （正本の第一採用ルールは features/model/content/ui.ts の crud-consistency）。
+ */
 export function CrudAnatomyDemo() {
   return (
     <div className="w-72 space-y-2">

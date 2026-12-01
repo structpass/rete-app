@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TaskStatus } from '@rete/shared';
 
 // apiClient（axios インスタンス）をモック化して、API 関数が正しい path で投げるか検証する。
-// CRUD 実行（一覧 / 作成 / 更新 / 削除）は use-crud-api 経由に一元化したため、ここでは
-// 変換関数（toTaskPayload / taskToFormValues）と全件取得（fetchCategories）のみを検証する。
+// タスクの一覧・作成・更新は features/desk/lib/api.ts の fetchTasks・createTask・updateTask が
+// 現行の経路なので、ここでは変換関数（toTaskPayload / taskToFormValues）と全件取得（fetchCategories）
+// のみを検証する（削除は backend にだけ有り、frontend からの呼出はまだ無い）。
 // cmn-0143: vi.hoisted 化（factory クロージャ参照を構造的に hoist）
 const { get } = vi.hoisted(() => ({
   get: vi.fn(),

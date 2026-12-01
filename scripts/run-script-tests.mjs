@@ -62,32 +62,43 @@ export { allTestFiles };
 // run-script-tests.test.mjs の「同じ検査名が二重に載っていない」で止める／d717）。
 const REQUIRED_TESTS = [
   'check-adr-index.test.mjs',
+  // d1352: backend の coverage の床が「設定はあるが効いていない」状態へ戻らないようにする。
+  'check-backend-coverage-config.test.mjs',
   'check-ci-workflow.test.mjs',
   'check-constraint-drift.test.mjs',
-  'check-duplication.test.mjs',
+  'check-css-tokens.test.mjs',
+  'check-deploy-script.test.mjs',
   'check-docker-noninteractive.test.mjs',
   'check-docker-patches.test.mjs',
-  'check-css-tokens.test.mjs',
+  'check-duplication.test.mjs',
   'check-e2e-step-arg-resolution.test.mjs',
   'check-e2e-type-check-scope.test.mjs',
+  'check-exclusion-consistency.test.mjs',
   'check-ignored-builds.test.mjs',
   'check-inventory-demo.test.mjs',
   'check-prisma-client-engine.test.mjs',
+  // d1350: 本番 compose が backend へ env を渡し忘れて静かに縮退する型を固定する。
+  'check-prod-compose-env.test.mjs',
+  // d1414: 公開既定パスワードが「使える既定値」として戻らないよう、seed・認証・e2e を機械で見る。
+  'check-published-default-secrets.test.mjs',
   'check-publish-export.test.mjs',
-  'check-release-candidate.test.mjs',
   // d1139: 新しい検査 2 本（d1101 の raw SQL 置き場所・d1085 の Service/Repository 境界）が
   // 名簿から漏れていた。実行は自動探索で走るため「実行漏れ」にはならないが、改名・削除で
   // 検査が静かに消えることを検出できない＝新設したら名簿へ追記する（この節の冒頭の約束）。
   'check-raw-sql-location.test.mjs',
+  'check-release-candidate.test.mjs',
+  'check-release-defensive.test.mjs',
   'check-service-repository-boundary.test.mjs',
+  'check-snapshot-excludes.test.mjs',
+  'check-sort-order-integrity.test.mjs',
   'check-time-axis-invariants.test.mjs',
   'check-workspace-scripts.test.mjs',
-  // d954: 公開物には deploy/scripts を含めないため、公開文脈では不在を許容する（SNAPSHOT_EXCLUDED_TESTS）。
-  // 社内文脈では実在を要求し、改名・削除を検出する。
-  'production-storage.test.mjs',
   // d904: pretest の生成判定（scripts/prisma-generate-unless-current.mjs）を固定する検査。
   // 時刻の比較へ戻す変異でも赤になるので、名簿に入れて改名・削除を検出できるようにする。
   'prisma-generate-unless-current.test.mjs',
+  // d954: 公開物には deploy/scripts を含めないため、公開文脈では不在を許容する（SNAPSHOT_EXCLUDED_TESTS）。
+  // 社内文脈では実在を要求し、改名・削除を検出する。
+  'production-storage.test.mjs',
   'run-tests-agent.test.mjs',
   'security-audit.test.mjs',
 ];
@@ -110,10 +121,21 @@ const SNAPSHOT_EXCLUDED_TESTS = new Map([
   ['check-adr-index.test.mjs', 'docs/decisions/（社内の決定記録）を公開物に含めない'],
   ['check-publish-export.test.mjs', 'scripts/publish/（公開生成ツール）ごと除外'],
   ['check-release-candidate.test.mjs', 'scripts/publish/（公開候補の生成と昇格）ごと除外'],
+  ['check-release-defensive.test.mjs', 'scripts/publish/（公開候補の昇進の防御）ごと除外'],
+  [
+    'check-snapshot-excludes.test.mjs',
+    'scripts/publish/targets/（公開スナップショットの除外設定そのもの）ごと除外',
+  ],
   ['production-storage.test.mjs', 'deploy/scripts/（本番配備スクリプト）を公開物に含めない'],
+  ['check-deploy-script.test.mjs', 'deploy/scripts/（本番配備スクリプト）を公開物に含めない'],
 ]);
 export const snapshotExcludes = (name) =>
   SNAPSHOT_EXCLUDED_TESTS.has(name) && !existsSync(PUBLISH_DIR);
+
+// 公開物に含めない検査の名簿。公開スナップショットから落とす設定（targets/*.json の excludeFiles）と
+// 突き合わせるために外へ出す。片方だけ直すと、公開物に残った検査が import で即死して公開 CI が赤くなる
+// （実測 d1353: 新しい 2 本を名簿へ足しただけで config を直さず、公開物の run-script-tests が exit 1 になった）。
+export { SNAPSHOT_EXCLUDED_TESTS };
 
 function main() {
   // 除外エントリが実在ファイルを指していない = リネーム／移動で除外が死んでいる。黙って自動探索へ

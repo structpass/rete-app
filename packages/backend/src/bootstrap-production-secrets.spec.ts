@@ -32,16 +32,23 @@ function loadValidateProductionSecrets(): Validate {
 
   // d1213: OIDC の RP 検査は main.ts が OIDC_RP_DEFINITIONS を回す 1 関数へ寄せた。
   // 補助関数・定数は main.ts と同じ実装を渡す（本体は表を読むので、この spec でも表の全 RP が効く）。
-  const { MIN_SECRET_LENGTH, PLACEHOLDER_MARKERS, validateOidcRpSecretsInProduction } =
-    jest.requireActual<{
-      MIN_SECRET_LENGTH: number;
-      PLACEHOLDER_MARKERS: string[];
-      validateOidcRpSecretsInProduction: () => string[];
-    }>('./common/config/env-validation');
+  // d1350: reference 連携の宛先検査も同じ形で main.ts から呼ばれる。
+  const {
+    MIN_SECRET_LENGTH,
+    PLACEHOLDER_MARKERS,
+    validateOidcRpSecretsInProduction,
+    validateReferenceIntegrationInProduction,
+  } = jest.requireActual<{
+    MIN_SECRET_LENGTH: number;
+    PLACEHOLDER_MARKERS: string[];
+    validateOidcRpSecretsInProduction: () => string[];
+    validateReferenceIntegrationInProduction: () => string[];
+  }>('./common/config/env-validation');
 
   const factory = new Function(
     'process',
     'validateOidcRpSecretsInProduction',
+    'validateReferenceIntegrationInProduction',
     'parseMfaTotpEncKey',
     'MIN_SECRET_LENGTH',
     'PLACEHOLDER_MARKERS',
@@ -50,6 +57,7 @@ function loadValidateProductionSecrets(): Validate {
   return factory(
     process,
     validateOidcRpSecretsInProduction,
+    validateReferenceIntegrationInProduction,
     jest.requireActual<{ parseMfaTotpEncKey: (raw?: string) => Buffer | null }>(
       './common/security/secret-crypto',
     ).parseMfaTotpEncKey,
@@ -69,6 +77,10 @@ describe('validateProductionSecrets（本番の MFA 暗号鍵・d558）', () => 
     'OIDC_REFERENCE_REDIRECT_URIS',
     'OIDC_GMIS_CLIENT_SECRET',
     'OIDC_GMIS_REDIRECT_URIS',
+    'OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS',
+    'OIDC_GMIS_POST_LOGOUT_REDIRECT_URIS',
+    'REFERENCE_INTEGRATION_API_URL',
+    'INTEGRATION_SERVICE_TOKEN',
     'MFA_TOTP_ENC_KEY',
   ] as const;
   const original: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>> = {};
@@ -81,6 +93,10 @@ describe('validateProductionSecrets（本番の MFA 暗号鍵・d558）', () => 
     process.env.OIDC_JWKS = '{"keys":[]}';
     delete process.env.OIDC_REFERENCE_CLIENT_SECRET;
     delete process.env.OIDC_GMIS_CLIENT_SECRET;
+    // d1350: 宛先の検査は token の有無で走るため、環境に token が残っていると
+    // 既存の「鍵がそろっていれば通る」が落ちる。既定を消して、各 it が必要な時だけ置く。
+    delete process.env.INTEGRATION_SERVICE_TOKEN;
+    delete process.env.REFERENCE_INTEGRATION_API_URL;
   });
 
   afterEach(() => {
@@ -152,6 +168,38 @@ describe('validateProductionSecrets（本番の MFA 暗号鍵・d558）', () => 
     // d1213: 表を回す検査は redirect URI も見るため、実値 secret だけでは通らない
     // （redirect URI の条件分岐は env-validation.spec が同型を網羅している）。
     process.env.OIDC_GMIS_REDIRECT_URIS = 'https://gmis.example.com/api/auth/callback';
+    expect(() => validateProductionSecrets()).not.toThrow();
+  });
+
+  // d1350: reference 連携の宛先。既定はコンテナ自身（localhost:3001）なので、本番で token を
+  // 設定したまま宛先を渡し忘れると、通知も proxy も自分自身へ行って静かに縮退する。
+  it('token 未設定なら宛先の検査は走らない（連携を使わない本番は従来どおり起動できる）', () => {
+    process.env.MFA_TOTP_ENC_KEY = 'a'.repeat(64);
+    delete process.env.INTEGRATION_SERVICE_TOKEN;
+    delete process.env.REFERENCE_INTEGRATION_API_URL;
+    expect(() => validateProductionSecrets()).not.toThrow();
+  });
+
+  it('token を設定した本番で宛先が未設定なら起動を止める（既定の localhost はコンテナ自身）', () => {
+    process.env.MFA_TOTP_ENC_KEY = 'a'.repeat(64);
+    process.env.INTEGRATION_SERVICE_TOKEN = 't'.repeat(64);
+    delete process.env.REFERENCE_INTEGRATION_API_URL;
+    expect(() => validateProductionSecrets()).toThrow(/REFERENCE_INTEGRATION_API_URL が未設定です/);
+  });
+
+  it('token を設定した本番で宛先が localhost 宛なら起動を止める', () => {
+    process.env.MFA_TOTP_ENC_KEY = 'a'.repeat(64);
+    process.env.INTEGRATION_SERVICE_TOKEN = 't'.repeat(64);
+    process.env.REFERENCE_INTEGRATION_API_URL = 'http://localhost:3001/api/v1';
+    expect(() => validateProductionSecrets()).toThrow(
+      /は localhost 宛のため本番では使用できません/,
+    );
+  });
+
+  it('token を設定した本番で宛先が reference（共有 network の別名）なら通る', () => {
+    process.env.MFA_TOTP_ENC_KEY = 'a'.repeat(64);
+    process.env.INTEGRATION_SERVICE_TOKEN = 't'.repeat(64);
+    process.env.REFERENCE_INTEGRATION_API_URL = 'http://reference-backend:3001/api/v1';
     expect(() => validateProductionSecrets()).not.toThrow();
   });
 });

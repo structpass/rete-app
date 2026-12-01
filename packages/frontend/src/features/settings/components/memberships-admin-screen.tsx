@@ -18,7 +18,7 @@ import { FilterBar, FilterSearchInput } from '@/components/shared/filter-bar';
 import { FormButton, PageTitle } from './primitives';
 import { fetchPermissionMatrix } from '../lib/memberships-api';
 import { addUserGroupGrant, removeUserGroupGrant } from '../lib/groups-api';
-import { apiErrorMessage } from '../lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 
 type MatrixRole = 'ADMIN' | 'MEMBER' | 'NONE';
 
@@ -191,7 +191,7 @@ export function MembershipsAdminScreen() {
         if (alive()) setLoadError(null);
       } catch (error) {
         // v2-233: 取得失敗は toast で消さず領域内（role="alert"）に残す（0件と区別できるようにする）。
-        if (alive()) setLoadError(apiErrorMessage(error, '所属設定の読み込みに失敗しました'));
+        if (alive()) setLoadError(extractErrorMessage(error, '所属設定の読み込みに失敗しました'));
       } finally {
         if (alive()) setLoading(false);
       }
@@ -324,7 +324,7 @@ export function MembershipsAdminScreen() {
       } catch {
         // 再読込み失敗時も、最初の mutation エラーを優先して表示する。
       }
-      const detail = apiErrorMessage(error, '所属設定の更新に失敗しました');
+      const detail = extractErrorMessage(error, '所属設定の更新に失敗しました');
       toast.error(
         `${applied}件は反映済みです。以降の更新を停止しました。${
           reloaded

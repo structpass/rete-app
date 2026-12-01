@@ -6,7 +6,7 @@ import type { Category } from '@/features/tasks/lib/api';
 
 // 並べ替え確定（handleDragEnd）を DndContext モックで捕捉して直接呼び出す専用テスト（cmn-0357）。
 // jsdom は getBoundingClientRect が全て 0 を返し closestCenter の衝突判定が働かないため、
-// favorites-manage-overlay.dragend.test.tsx / tenant-settings-screen.dragend.test.tsx と同じ方式を採る。
+// favorites-manage-overlay.dragend.test.tsx と同じ方式を採る。
 // cmn-0142: vi.hoisted 化（vi.mock ファクトリは hoisted されるため mutable な箱を経由する）
 const { capturedOnDragEnd, fnFetchCategories, fnReorderCategories, fnCreateCategory } = vi.hoisted(
   () => ({

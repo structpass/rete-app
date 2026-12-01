@@ -20,6 +20,7 @@ import { clientIp, clientUserAgent } from '../../common/net/client-ip';
 import { AuthService, AuthenticatedUser } from './auth.service';
 import { toAccountResponse } from './auth.mapper';
 import { OidcSessionLogoutService } from './oidc/oidc-session-logout.service';
+import { ReferenceLogoutNotifier } from './oidc/reference-logout-notifier';
 import { clearOidcSessionCookies } from './oidc/oidc-session-cookie';
 import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -41,6 +42,7 @@ export class AuthController {
     private readonly loginSettings: LoginSettingsService,
     private readonly auditRecorder: AuditRecorderService,
     private readonly oidcSessionLogout: OidcSessionLogoutService,
+    private readonly referenceLogoutNotifier: ReferenceLogoutNotifier,
   ) {}
 
   // 資格情報を受ける高リスク endpoint はグローバル(30/60s)より厳しく 5 req / 60s に絞る（brute-force 抑制）。
@@ -241,7 +243,11 @@ export class AuthController {
   // 順序は SSO → express-session。SSO 側は best-effort（失敗しても throw しない）にして、DB の一時障害で
   // ログアウト自体が失敗する（画面に留まる）事態を避ける。cookie は成否に関わらず落とすので、ブラウザから
   // SSO セッションへ戻る道は残らない。
-  @ApiOperation({ summary: 'ログアウト（Rete の session と OIDC の SSO セッションを破棄）' })
+  // d1282: 自前ログアウトは「Rete の session + SSO セッション + reference の入場券」の 3 つを終わらせる。
+  // reference の入場券（sp_access_token）は Rete の session と別系統で最長 1 日生きるため、通知で失効させる。
+  @ApiOperation({
+    summary: 'ログアウト（Rete の session・OIDC の SSO セッション・reference の入場券を破棄）',
+  })
   @UseGuards(AuthenticatedGuard)
   @HttpCode(HttpStatus.OK)
   @Post('logout')
@@ -267,6 +273,14 @@ export class AuthController {
     await new Promise<void>((resolve, reject) => {
       req.session.destroy((err) => (err ? reject(err as Error) : resolve()));
     });
+
+    // d1282: reference（struct-pass-reference）の自前 JWT（sp_access_token・最長 1 日）も失効させる。
+    // Rete は ID / 認証の正本なので、ログアウト時に reference の受口へ sub 単位の失効を通知する。
+    // ここは **await する**（fire-and-forget にしない）: 応答を返した時点で失効が済んでいないと、
+    // 直後に reference を開いた瞬間だけ古い入場券で素通りできる競合が残る。通知側は最大 3 秒で
+    // 打ち切り、失敗・タイムアウト・credential 未設定は throw せず warn のみ（止めない側・
+    // operational-policy §3）＝ログアウト自体は必ず成功する。accountId は destroy 前のスナップショット。
+    await this.referenceLogoutNotifier.notify(user.id);
 
     // session 破棄成功後に記録（失敗時は Promise が reject してここに到達しない = 記録不要）。
     // fire-and-forget（best-effort）: 記録失敗でもレスポンスを壊さない。

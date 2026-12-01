@@ -4,15 +4,8 @@ import {
   extractErrorStatus,
   extractValidationErrorMessage,
 } from '../error-utils';
-import { apiErrorMessage as deskErrorMessage } from '@/features/desk/lib/api-error';
-import { apiErrorMessage as settingsErrorMessage } from '@/features/settings/lib/api-error';
 
 describe('extractErrorMessage — 画面共通の API エラー文', () => {
-  it('Desk と Settings も同じ抽出関数を使う', () => {
-    expect(deskErrorMessage).toBe(extractErrorMessage);
-    expect(settingsErrorMessage).toBe(extractErrorMessage);
-  });
-
   it('共通 filter の具体的な理由をそのまま返す', () => {
     expect(
       extractErrorMessage(

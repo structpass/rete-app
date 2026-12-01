@@ -9,6 +9,9 @@ import { installTxPassthrough } from '../../../__tests__/tx-passthrough';
 const txMock = {
   project: {
     count: jest.fn(),
+    // d1357: 採番は max(sort_order) + 1。
+    aggregate: jest.fn(),
+    findUnique: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
   },
@@ -62,7 +65,7 @@ describe('ProjectsRepository', () => {
         organizationId: 'org-1',
         name: '新規PJ',
       });
-      txMock.project.count.mockResolvedValue(0);
+      txMock.project.aggregate.mockResolvedValue({ _max: { sortOrder: null } });
       txMock.project.create.mockResolvedValue(projectRow);
       txMock.membership.upsert.mockResolvedValue({});
 
@@ -85,21 +88,25 @@ describe('ProjectsRepository', () => {
       expect(result.name).toBe('新規PJ');
     });
 
-    it('sortOrder は nextSortOrder（組織内 count）で採番される', async () => {
-      // 組織に既存 2 件 → nextSortOrder=2
-      txMock.project.count.mockResolvedValue(2);
-      const projectRow = makeProjectRow({ sortOrder: 2 });
+    it('sortOrder は組織内の最大値 + 1 で採番される（count は削除を数えない・d1357）', async () => {
+      // 組織内の既存最大が 4 → sortOrder=5（件数が 2 でも 5 を振る）。
+      txMock.project.aggregate.mockResolvedValue({ _max: { sortOrder: 4 } });
+      const projectRow = makeProjectRow({ sortOrder: 5 });
       txMock.project.create.mockResolvedValue(projectRow);
       txMock.membership.upsert.mockResolvedValue({});
 
       await repo.createWithMemberships({ organizationId: 'org-1', name: 'PJ' }, ['acc-1']);
 
-      expect(txMock.project.create.mock.calls[0][0].data.sortOrder).toBe(2);
+      expect(txMock.project.aggregate).toHaveBeenCalledWith({
+        where: { organizationId: 'org-1' },
+        _max: { sortOrder: true },
+      });
+      expect(txMock.project.create.mock.calls[0][0].data.sortOrder).toBe(5);
     });
 
     it('membership の upsert は accountId_scopeType_scopeId を複合 where キーとして呼ぶ', async () => {
       const projectRow = makeProjectRow({ id: 'proj-x' });
-      txMock.project.count.mockResolvedValue(0);
+      txMock.project.aggregate.mockResolvedValue({ _max: { sortOrder: null } });
       txMock.project.create.mockResolvedValue(projectRow);
       txMock.membership.upsert.mockResolvedValue({});
 

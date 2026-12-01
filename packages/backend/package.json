@@ -23,6 +23,7 @@
     "prisma:seed:build": "tsc prisma/seed.ts --outDir dist-seed --module commonjs --target ES2021 --moduleResolution node --esModuleInterop --skipLibCheck --experimentalDecorators --emitDecoratorMetadata --resolveJsonModule --noEmitOnError",
     "prisma:seed:prod": "node dist-seed/prisma/seed.js",
     "unlock-admin": "cross-env NODE_ENV=development ts-node prisma/unlock-admin.ts",
+    "set-password": "cross-env NODE_ENV=development ts-node prisma/set-password.ts",
     "reset:e2e-fixtures": "cross-env NODE_ENV=development ts-node prisma/reset-e2e-fixtures.ts",
     "prisma:studio": "prisma studio",
     "clean": "rm -rf dist"
@@ -95,6 +96,7 @@
     "resetMocks": true,
     "restoreMocks": true,
     "testRegex": ".*\\.spec\\.ts$",
+    "coverageProvider": "v8",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
@@ -103,7 +105,8 @@
       "shared[\\\\/]dist[\\\\/]"
     ],
     "collectCoverageFrom": [
-      "**/*.(t|j)s",
+      "**/*.{ts,js}",
+      "!**/*.d.ts",
       "!**/*.module.ts",
       "!**/main.ts",
       "!**/*.interface.ts",
@@ -115,10 +118,10 @@
     "coverageDirectory": "../coverage",
     "coverageThreshold": {
       "global": {
-        "branches": 64,
-        "functions": 61,
-        "lines": 78,
-        "statements": 78
+        "branches": 90,
+        "functions": 85,
+        "lines": 92,
+        "statements": 92
       }
     },
     "testEnvironment": "node",

@@ -6,7 +6,7 @@
 
 /**
  * タグに使える lucide アイコン名の許可サブセット。任意アイコン名の自由保存を避け、
- * backend が `@IsIn` で強制し frontend のアイコンレジストリ（tag-icons.ts）が同じ集合を描画する SSOT。
+ * backend が `@IsIn` で強制し frontend のアイコン描画（components/tags/tag-icon.tsx）が同じ集合を描く SSOT。
  * 値は lucide-react のコンポーネント名（PascalCase）と一致させる。
  */
 export const TAG_ICONS = [

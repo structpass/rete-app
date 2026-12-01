@@ -1,6 +1,6 @@
 'use client';
 import { useDeferredAttachments } from '@/features/desk/hooks/use-deferred-attachments';
-import { apiErrorMessage } from '@/features/desk/lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 import type { ChatThreadProps } from '@/features/desk/lib/chat-thread-types';
 import { extractMentionAccountIds } from '@/features/desk/lib/mentions';
 import { readReplyDraft, writeReplyDraft } from '@/features/desk/lib/reply-drafts';
@@ -387,7 +387,7 @@ export function useChatThreadController({
         // dsk-0318: backend の error.message（403=「この操作を行う権限がありません」等）を surface。
         // 既存のフォールバック文言は権限以外の失敗（ネットワーク等）の安全弁として残す。
         setMessageSaveError(
-          apiErrorMessage(e, '保存に失敗しました。入力内容を確認して再試行してください。'),
+          extractErrorMessage(e, '保存に失敗しました。入力内容を確認して再試行してください。'),
         );
         return;
       }
@@ -462,7 +462,7 @@ export function useChatThreadController({
       }
     } catch (e) {
       setArchiveError(
-        apiErrorMessage(e, 'アーカイブ操作に失敗しました。時間をおいて再試行してください。'),
+        extractErrorMessage(e, 'アーカイブ操作に失敗しました。時間をおいて再試行してください。'),
       );
     } finally {
       setArchiving(false);
@@ -490,7 +490,7 @@ export function useChatThreadController({
       await onDeleteTheme();
     } catch (e) {
       setDeleteError(
-        apiErrorMessage(e, 'スレッドの削除に失敗しました。時間をおいて再試行してください。'),
+        extractErrorMessage(e, 'スレッドの削除に失敗しました。時間をおいて再試行してください。'),
       );
     } finally {
       setDeleting(false);
@@ -508,7 +508,7 @@ export function useChatThreadController({
       await onDeleteMessage(messageId);
     } catch (e) {
       setDeleteMessageError(
-        apiErrorMessage(e, 'メッセージの削除に失敗しました。時間をおいて再試行してください。'),
+        extractErrorMessage(e, 'メッセージの削除に失敗しました。時間をおいて再試行してください。'),
       );
     } finally {
       setDeletingMessage(false);
@@ -529,7 +529,7 @@ export function useChatThreadController({
         await onUpdateTheme(payload);
       } catch (e) {
         setSaveError(
-          apiErrorMessage(e, '保存に失敗しました。入力内容を確認して再試行してください。'),
+          extractErrorMessage(e, '保存に失敗しました。入力内容を確認して再試行してください。'),
         );
         return;
       }
@@ -569,7 +569,7 @@ export function useChatThreadController({
       setTenmatsuBaseline(tenmatsuDraft);
     } catch (e) {
       setTenmatsuError(
-        apiErrorMessage(e, '顛末の保存に失敗しました。時間をおいて再試行してください。'),
+        extractErrorMessage(e, '顛末の保存に失敗しました。時間をおいて再試行してください。'),
       );
     } finally {
       setTenmatsuSaving(false);

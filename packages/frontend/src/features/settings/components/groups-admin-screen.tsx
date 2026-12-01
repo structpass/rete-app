@@ -22,7 +22,7 @@ import {
 } from './primitives';
 import { TableStatusRows } from './table-status-rows';
 import { deleteUserGroup, fetchUserGroups } from '../lib/groups-api';
-import { apiErrorMessage } from '../lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 
 /**
  * 管理グループの一覧画面（set-0188・システム ADMIN 専用）。
@@ -54,7 +54,7 @@ export function GroupsAdminScreen() {
       }
     } catch (err) {
       // v2-233: 取得失敗は toast で消さず領域内（role="alert"）に残す（0件と区別できるようにする）。
-      if (alive()) setLoadError(apiErrorMessage(err, '管理グループの読み込みに失敗しました'));
+      if (alive()) setLoadError(extractErrorMessage(err, '管理グループの読み込みに失敗しました'));
     } finally {
       if (alive()) setIsLoading(false);
     }
@@ -79,7 +79,7 @@ export function GroupsAdminScreen() {
         },
         {
           onBusyChange: setActing,
-          onError: (err) => toast.error(apiErrorMessage(err, '削除に失敗しました')),
+          onError: (err) => toast.error(extractErrorMessage(err, '削除に失敗しました')),
         },
       );
       return ok;

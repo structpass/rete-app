@@ -134,7 +134,7 @@ pnpm dev
 - frontend: `http://localhost:3000` ／ backend: `http://localhost:3001/api/v1`
 - `DATABASE_URL` の `<user>` / `<password>` はルート `.env` の値に置き換え、ポートも揃えます。URL内の `connection_limit` / `pool_timeout` は残してください。雛形のままでは接続できません。
 - 各環境ファイルの認証鍵placeholderは評価用です。MFAを評価する場合は `MFA_TOTP_ENC_KEY` に有効な32バイトの鍵を設定します。共有・外部公開前の確認は [NOTICE.md](./NOTICE.md) を参照してください。
-- 初回の管理者メールは `SEED_ADMIN_EMAIL`（未設定時 `admin@rete.local`）です。管理者とデモユーザーの既定パスワードは [seed.ts](./packages/backend/prisma/seed.ts) にある公開情報です。
+- 初回の管理者メールは `SEED_ADMIN_EMAIL`（未設定時 `admin@rete.local`）です。**管理者のパスワードは自分で決めてください**（`SEED_ADMIN_PASSWORD`）。リポジトリに載っている既定のパスワードは seed もログインも受け付けません。デモユーザーの共通パスワード（既定は公開情報）は評価用にそのまま使えます。
 - Referenceは別のアプリです。未設定時は連携を評価できません。Reteと同じポートで同時起動せず、各環境ファイルのURLとOIDC設定を揃えてください。
 - SMTP未設定時は招待メール等のメール依存機能を利用できません。ローカルでメールを評価する場合は `docker compose --profile dev up -d mailpit` とbackendのSMTP設定が必要です。
 - 上記はリポジトリのスクリプト・設定に合わせたローカル評価手順です。取得した版での初回起動結果と各機能の設定を確認してください。本番運用の手順・動作保証を意味しません。

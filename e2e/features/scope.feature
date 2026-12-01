@@ -288,7 +288,7 @@ Feature: 組織・プロジェクト・チャネルの境界（S-SPC-01 / 02 / 0
   Scenario: 管理者が他人の個人メモを直に叩いても、存在しない器と見分けられない
     # e2e:verified AUTHZ pass "管理者が他人の個人メモを直に叩いても、存在しない器と見分けられない"
     Given seed ユーザー "wh-user@struct-pass.example"（パスワード "ReteDemo1234!"）としてログインし、セッションと自分の id を "memoOwner" に保存する
-    And seed ユーザー "admin@rete.local"（パスワード "ReteAdmin1234!"）としてログインし、セッションと自分の id を "admin" に保存する
+    And seed ユーザー "admin@rete.local"（パスワード "{{adminPassword}}"）としてログインし、セッションと自分の id を "admin" に保存する
     And 一意名 "e2e-memo" を生成して "memoName" に保存する
     And 一意名 "e2e-memo-theme" を生成して "themeTitle" に保存する
     When 保存セッション "memoOwner" で POST "/api/v1/spaces" を body "{\"kind\":\"PERSONAL_MEMO\",\"name\":\"{{memoName}}\"}" で叩く

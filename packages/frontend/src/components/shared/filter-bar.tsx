@@ -33,26 +33,34 @@ export function FilterSearchInput({
   value,
   onChange,
   ariaLabel,
+  className = 'desk-filter-keyword',
+  autoComplete,
+  escapeBehavior = 'clear-when-set',
 }: {
   placeholder?: string;
   value?: string;
   onChange?: (value: string) => void;
   ariaLabel?: string;
+  className?: string;
+  autoComplete?: string;
+  escapeBehavior?: 'clear-when-set' | 'clear-and-stop' | 'clear' | 'native';
 }) {
   return (
-    <div className="desk-filter-keyword">
+    <div className={className}>
       <Search className="h-3.5 w-3.5" aria-hidden="true" />
       <input
         type="search"
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
         value={value}
+        autoComplete={autoComplete}
         onChange={(e) => onChange?.(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && !e.nativeEvent.isComposing && value) {
-            onChange?.('');
-            e.stopPropagation();
-          }
+          if (e.key !== 'Escape' || e.nativeEvent.isComposing || escapeBehavior === 'native')
+            return;
+          if (escapeBehavior === 'clear-when-set' && !value) return;
+          onChange?.('');
+          if (escapeBehavior !== 'clear') e.stopPropagation();
         }}
       />
     </div>

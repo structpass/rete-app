@@ -110,6 +110,9 @@ include を縮める（例: `["steps/**/*.ts"]`）と CI が赤くなる。
 
 - rete dev server が稼働中（backend: `http://127.0.0.1:3011`）
 - DB に seed データが投入済み（`pnpm prisma:seed`）
+- **管理者パスワードを環境変数で渡す**（`E2E_ADMIN_PASSWORD`・ADR 0098）。公開リポの既定値は seed も
+  ログインも受け付けないため、開発 DB で自分が決めた値を入れる。未設定なら e2e は起動時に止まる
+  （既定値へ戻さない）。シナリオからは `{{adminPassword}}` で引き、feature に値を書かない。
 
 ### 固定フィクスチャの復元（`pretest` が自動実行）
 
@@ -250,7 +253,7 @@ e2e/
 
 | キー     | メール                       | system role | 備考                                                                                                                         |
 | -------- | ---------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| admin    | admin@rete.local             | ADMIN       | bootstrap admin                                                                                                              |
+| admin    | admin@rete.local             | ADMIN       | bootstrap admin（パスワードは `E2E_ADMIN_PASSWORD`）                                                                         |
 | member   | of-admin@struct-pass.example | MEMBER      | org-change / space-scope の越境・可視シナリオで使用                                                                          |
 | whUser   | wh-user@struct-pass.example  | MEMBER      | 非メンバー PJ のチャネルが見えないこと（S-SPC-05）                                                                           |
 | newcomer | newcomer@struct-pass.example | MEMBER      | 異動・脱退で可視が切れること（org-change）                                                                                   |

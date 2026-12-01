@@ -92,7 +92,7 @@ Feature: 設定の管理者操作と境界（S-SET-02 / 03 / 05 / 08 / 13）
     And 固定値 "00000000-0000-4000-a000-000000000006" を "tanakaId" に保存する
     When PATCH "/api/v1/members/{{tanakaId}}/system-role" を body "{\"role\":\"ADMIN\"}" で叩く
     Then ステータスコード 200 が返る
-    And メール "tanaka@struct-pass.example"・パスワード "ReteDemo1234!" で新しくログインした接続を "tanaka" に用意する
+    And メール "tanaka@struct-pass.example"・パスワード "{{adminPassword}}" で新しくログインした接続を "tanaka" に用意する
     When 保存セッション "tanaka" で GET "/api/v1/members" を叩く
     Then ステータスコード 200 が返る
     When PATCH "/api/v1/members/{{tanakaId}}/system-role" を body "{\"role\":\"MEMBER\"}" で叩く

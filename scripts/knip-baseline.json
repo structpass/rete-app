@@ -12,7 +12,7 @@
     "増えた exports の大半は入口 index.ts の再輸出で、各入口は他ファイルから実際に使われている（生きている公開面）。",
     "未使用ファイル 2 件は、UI 正本（features/model/content/ui.ts）が実例・契約部品として名指しで残している use-crud-api と、同じ形の表を出す部品 data-table-card（正本に参照元として記録）。参照ゼロの孤立の掃除は別の決定で扱う。"
   ],
-  "recordedAt": "2026-11-02",
+  "recordedAt": "2026-11-18",
   "tolerance": 0.1,
   "counts": {
     "files": 3,
@@ -22,8 +22,8 @@
     "unlisted": 1,
     "binaries": 0,
     "unresolved": 0,
-    "exports": 76,
-    "types": 162,
+    "exports": 60,
+    "types": 158,
     "duplicates": 2,
     "catalog": 0
   },

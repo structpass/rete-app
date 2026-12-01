@@ -5,8 +5,8 @@ import type { FavoriteDto } from '@rete/shared';
 
 // 並べ替え本体（handleDragEnd = arrayMove + in-flight ガード + reorder 呼び出し）を検証する専用テスト
 // （hom-0129）。jsdom は getBoundingClientRect が全て 0 を返し closestCenter の衝突判定が働かないため、
-// ポインタ / キーボード経由の D&D は再現できない。tenant-settings-screen.dragend.test.tsx と同じく
-// DndContext をモックして onDragEnd を捕捉し、直接呼び出す。
+// ポインタ / キーボード経由の D&D は再現できないため、DndContext をモックして onDragEnd を
+// 捕捉し、直接呼び出す。
 // cmn-0142: vi.hoisted 化（vi.mock ファクトリは hoisted されるため mutable な箱を経由する）
 const { capturedOnDragEnd } = vi.hoisted(() => ({
   capturedOnDragEnd: { current: null as null | ((event: DragEndEvent) => void) },

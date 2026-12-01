@@ -3,8 +3,8 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import { runInSerializableTransaction } from '../../../common/database/serializable-tx';
 import {
-  nextSortOrder,
   cascadeArchiveSpacesByProjectIds,
+  nextSortOrder,
 } from '../../../common/services/container.helper';
 
 const projectSelect = {
@@ -38,9 +38,8 @@ export class ProjectsRepository {
     adminAccountIds: string[],
   ): Promise<ProjectRow> {
     return runInSerializableTransaction(this.prisma, async (tx) => {
-      const sortOrder = await nextSortOrder(() =>
-        tx.project.count({ where: { organizationId: data.organizationId } }),
-      );
+      // d1357: 採番は「最大値 + 1」（count は物理削除を数えないため、削除後の作成で番号が重複する）。
+      const sortOrder = await nextSortOrder(tx.project, { organizationId: data.organizationId });
       const project = await tx.project.create({
         data: { ...data, sortOrder },
         select: projectSelect,

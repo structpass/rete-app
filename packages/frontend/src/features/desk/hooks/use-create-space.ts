@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import toast from 'react-hot-toast';
 import { SpaceKind, type SpaceDto } from '@rete/shared';
 import { createSpace } from '../lib/api';
-import { apiErrorMessage } from '../lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 
 /**
  * 器（Space）作成導線の共有 hook（CM-2・グループ／関係者（1:1 DM）＝rete-desk-0144 / チャネル＝rete-desk-0143）。
@@ -28,7 +28,7 @@ export function useCreateSpace() {
         toast.success(`「${space.name}」を作成しました`);
         return space;
       } catch (e) {
-        toast.error(apiErrorMessage(e, fallbackMsg));
+        toast.error(extractErrorMessage(e, fallbackMsg));
         return null;
       } finally {
         setSubmitting(false);

@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { GripVertical, Paperclip, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { GripVertical, Paperclip, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { FilterSearchInput } from '@/components/shared/filter-bar';
 import { DndContext, closestCenter } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -571,24 +572,15 @@ export function DashboardView({ kind = 'board' }: { kind?: AnnouncementTagKind }
           4px・cmn-0145）を使い、権限でボタンが出ない閲覧のみの人でも行の高さを確保して表の位置を
           動かさない（開発統括指示 2026-11-12）。 */}
       <div className="flex shrink-0 items-center justify-center gap-1.5">
-        <div className="desk-filter-keyword" style={{ width: '14rem' }}>
-          <Search className="h-3.5 w-3.5" aria-hidden="true" />
-          <input
-            type="search"
-            placeholder="タイトル・内容で検索..."
-            aria-label="通知を検索"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            // 検索ボックスの ESC は値クリア（Desk 明細と同挙動 / rete-desk-0023 系）。
-            // フォーム側 window Esc ハンドラへの伝搬を止め、二重発火を防ぐ（code-review HIGH）。
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
-                setQuery('');
-                e.stopPropagation();
-              }
-            }}
-          />
-        </div>
+        <FilterSearchInput
+          className="desk-filter-keyword w-56"
+          placeholder="タイトル・内容で検索..."
+          ariaLabel="通知を検索"
+          value={query}
+          onChange={setQuery}
+          // フォーム側の window の Escape と二重に処理しない。
+          escapeBehavior="clear-and-stop"
+        />
         {/* タグ絞り込みドロップダウン（rete-home-0043）。タグ 0 件時は自動非表示。 */}
         <TagFilterDropdown
           tags={tagMaster.tags}

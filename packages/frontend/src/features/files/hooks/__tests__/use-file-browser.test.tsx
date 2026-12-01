@@ -147,6 +147,39 @@ describe('useFileBrowser — 器（spaceId）スコープ（fil-0137）', () => 
     expect(result.current.currentFolder?.name).toBe('other-root');
   });
 
+  it('ツリー取得に失敗したら理由を残し、再試行（refreshTree）で復帰する（d1415）', async () => {
+    // 1 回目のツリー取得だけ失敗させ、再試行では成功させる。
+    fetchFileTree.mockRejectedValueOnce({ code: 'ECONNABORTED' });
+    const { result } = renderHook(() => useFileBrowser(SPACE));
+
+    await waitFor(() => expect(result.current.treeError).toBe(true));
+    // 理由は日本語で、時間切れであることが分かる（英語の定型文を出さない）。
+    expect(result.current.treeErrorReason).toContain('時間切れ');
+
+    act(() => {
+      result.current.refreshTree();
+    });
+
+    // 再試行で失敗表示が消え、先頭フォルダが選ばれて一覧が取れる（失敗表示のまま固まらない）。
+    await waitFor(() => expect(result.current.treeError).toBe(false));
+    await waitFor(() => expect(result.current.currentFolderId).toBe('root'));
+    expect(result.current.treeErrorReason).toBe('');
+    expect(result.current.currentTree).toEqual(TREE);
+  });
+
+  it('サーバーが英語の定型文を返しても、画面用の理由は日本語の既定文言へ倒す（d1415）', async () => {
+    fetchFileTree.mockRejectedValue({
+      response: { status: 500, data: { error: { message: 'An unexpected error occurred' } } },
+    });
+    const { result } = renderHook(() => useFileBrowser(SPACE));
+
+    await waitFor(() => expect(result.current.treeError).toBe(true));
+    expect(result.current.treeErrorReason).toBe(
+      'リポジトリを読み込めませんでした（通信に失敗しました）',
+    );
+    expect(result.current.treeErrorReason).not.toMatch(/unexpected error/i);
+  });
+
   it('tree 取得が 404 で失敗したら treeErrorStatus に status を保持する（非可視 space 判定・fil-0138）', async () => {
     fetchFileTree.mockRejectedValue({ response: { status: 404 } });
     const { result } = renderHook(() => useFileBrowser(SPACE));

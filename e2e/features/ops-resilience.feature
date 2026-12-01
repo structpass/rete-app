@@ -72,11 +72,11 @@ Feature: 運用トラック — 失敗した時の振る舞い（S-OPS-01 / 02 /
     And 固定値 "00000000-0000-4000-a000-000000000006" を "targetId" に保存する
     When PATCH "/api/v1/members/{{targetId}}" を body "{\"isActive\":false}" で叩く
     Then ステータスコード 200 が返る
-    When メール "tanaka@struct-pass.example"・パスワード "ReteDemo1234!" でログインを試みる
+    When メール "tanaka@struct-pass.example"・パスワード "{{adminPassword}}" でログインを試みる
     Then ステータスコード 401 が返る
     When PATCH "/api/v1/members/{{targetId}}" を body "{\"isActive\":true}" で叩く
     Then ステータスコード 200 が返る
-    When メール "tanaka@struct-pass.example"・パスワード "ReteDemo1234!" でログインを試みる
+    When メール "tanaka@struct-pass.example"・パスワード "{{adminPassword}}" でログインを試みる
     Then ステータスコード 200 が返る
 
   # ------------------------------------------------------------------

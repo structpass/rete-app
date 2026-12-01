@@ -60,6 +60,23 @@ describe('FilterSearchInput', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(onOuterKeyDown).toHaveBeenCalled();
   });
+
+  it.each([
+    ['clear-and-stop', '', true, false],
+    ['clear', '山田', true, true],
+    ['native', '山田', false, true],
+  ] as const)('%s は既存画面の Escape を保つ', (escapeBehavior, value, clears, bubbles) => {
+    const onChange = vi.fn();
+    const onOuterKeyDown = vi.fn();
+    render(
+      <div onKeyDown={onOuterKeyDown}>
+        <FilterSearchInput value={value} onChange={onChange} escapeBehavior={escapeBehavior} />
+      </div>,
+    );
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+    expect(onChange.mock.calls).toEqual(clears ? [['']] : []);
+    expect(onOuterKeyDown).toHaveBeenCalledTimes(bubbles ? 1 : 0);
+  });
 });
 
 describe('FilterChipSelect', () => {

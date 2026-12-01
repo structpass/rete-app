@@ -16,7 +16,7 @@ import { GroupFormCard } from './group-form-card';
 import { GroupMemberPicker } from './group-member-picker';
 import { addUserGroupMember, createUserGroup, deleteUserGroup } from '../lib/groups-api';
 import { fetchMembers } from '../lib/members-api';
-import { apiErrorMessage } from '../lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 
 /**
  * 管理グループの作成サブ画面（set-0188・system ADMIN 専用・/settings/groups/new）。
@@ -68,7 +68,7 @@ export function GroupCreateScreen() {
         const list = await fetchMembers();
         if (alive()) setAccounts(list);
       } catch (err) {
-        if (alive()) toast.error(apiErrorMessage(err, 'ユーザー一覧の読み込みに失敗しました'));
+        if (alive()) toast.error(extractErrorMessage(err, 'ユーザー一覧の読み込みに失敗しました'));
       } finally {
         if (alive()) setLoading(false);
       }
@@ -106,7 +106,7 @@ export function GroupCreateScreen() {
           toast.error(
             err instanceof GroupCreatePartialFailureError
               ? err.message
-              : apiErrorMessage(err, '作成に失敗しました'),
+              : extractErrorMessage(err, '作成に失敗しました'),
           ),
       },
     );

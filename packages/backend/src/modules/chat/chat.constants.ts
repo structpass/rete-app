@@ -4,8 +4,8 @@
  * files.constants.ts と同じ分担: repository は reason だけを返し、利用者へ見せる文言は service が
  * 本ファイルの定数へ翻訳する。以前は chat.service.ts が `Chat theme with id ${id} not found` の
  * ように英語＋内部 ID を直接組み立てており、ファイル側（定数集約）と非対称だった。文言は Desk の
- * 操作トースト（features/desk/lib/api-error.ts が backend の error.message をそのまま surface する）
- * にそのまま出るため、日本語かつ内部 ID を含まない形へ揃える。
+ * 操作トースト（frontend の lib/error-utils.ts の extractErrorMessage が backend の error.message を
+ * そのまま surface する）にそのまま出るため、日本語かつ内部 ID を含まない形へ揃える。
  *
  * 不在の対象（テーマ / メッセージ）で文言を分けるのは、利用者が「何が無いのか」を読み取れるようにする
  * ため。対象を潰して 1 文言にすると、API の応答から失敗した対象が分からなくなる。

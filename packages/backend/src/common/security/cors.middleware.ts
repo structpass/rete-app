@@ -70,6 +70,31 @@ export function oidcIssuerOrigin(
 }
 
 /**
+ * 環境変数から CORS の設定を組み立てる（main.ts の配線を 1 か所に閉じる・d1354）。
+ *
+ * なぜ関数にするか: これまで main.ts の中に組み立てが埋まっていて、**sameOrigins を渡す行を消しても
+ * 既存の spec が全部緑**だった（配線が生きていることを誰も確かめていなかった）。組み立てを関数へ出すと、
+ * 同じ判断をテストから直接呼べる（bootstrap は起動副作用が大きく import できない）。
+ *
+ * `CORS_ORIGIN` はカンマ区切り・前後の空白は落とす。`sameOrigins` は `OIDC_ISSUER`（未設定なら
+ * `PORT` から既定）のオリジンで、解釈できない値は載せない（undefined を配列に残さない）。
+ */
+export function buildCorsConfig(env: {
+  CORS_ORIGIN?: string;
+  OIDC_ISSUER?: string;
+  PORT?: string;
+}): CorsMiddlewareConfig {
+  const allowedOrigins = (env.CORS_ORIGIN || 'http://localhost:3000')
+    .split(',')
+    .map((origin) => origin.trim());
+  const issuerOrigin = oidcIssuerOrigin(env.OIDC_ISSUER, env.PORT);
+  return {
+    allowedOrigins,
+    sameOrigins: issuerOrigin ? [issuerOrigin] : [],
+  };
+}
+
+/**
  * Origin が `null`（不透明オリジン）か。
  *
  * ブラウザは Referrer-Policy: no-referrer の文書から form POST すると `Origin: null` を送る

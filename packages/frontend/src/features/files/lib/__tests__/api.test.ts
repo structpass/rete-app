@@ -21,6 +21,9 @@ import {
   searchByTags,
   sanitizeDownloadName,
   downloadFile,
+  fetchFileTree,
+  fetchFolderContent,
+  LIST_FETCH_TIMEOUT_MS,
 } from '../api';
 
 // 作成/移動/削除/取得/付与 I/O ラッパの URL + body 形状検証用に apiClient.get / post / patch / put / delete をモックする。
@@ -304,6 +307,42 @@ describe('clampSizeMb', () => {
 
   it('上限 100（hard cap）を超えたら 100 に丸める', () => {
     expect(clampSizeMb(500)).toBe(100);
+  });
+});
+
+// d1415: 一覧取得は待ち時間の上限を持つ。axios の既定（上限なし）だと、応答が返らない時に
+// 要求が永久に残り、画面が回転の印のまま止まる（実測）。上限は「待ちすぎ」と「早すぎる失敗」の間。
+describe('一覧取得の待ち時間の上限（d1415）', () => {
+  beforeEach(() => {
+    getMock.mockReset();
+  });
+
+  it('ツリー取得は LIST_FETCH_TIMEOUT_MS で打ち切る指定を持つ', async () => {
+    getMock.mockResolvedValue({ data: { success: true, data: { roots: [] } } });
+    await fetchFileTree('space-1');
+    expect(getMock).toHaveBeenCalledWith(
+      '/files/tree',
+      expect.objectContaining({ timeout: LIST_FETCH_TIMEOUT_MS }),
+    );
+  });
+
+  it('フォルダ内容の取得も同じ上限を持つ', async () => {
+    getMock.mockResolvedValue({
+      data: {
+        success: true,
+        data: { id: 'f1', name: 'ルート', crumb: [], items: [] },
+      },
+    });
+    await fetchFolderContent('f1');
+    expect(getMock).toHaveBeenCalledWith(
+      '/files/folders/f1',
+      expect.objectContaining({ timeout: LIST_FETCH_TIMEOUT_MS }),
+    );
+  });
+
+  it('上限は数秒の桁に置く（0 や undefined で上限なしへ戻さない）', () => {
+    expect(LIST_FETCH_TIMEOUT_MS).toBeGreaterThanOrEqual(3000);
+    expect(LIST_FETCH_TIMEOUT_MS).toBeLessThanOrEqual(15000);
   });
 });
 

@@ -5,6 +5,7 @@ import type { ArgumentsHost } from '@nestjs/common';
 import type { Request, Response, NextFunction } from 'express';
 import { AllExceptionsFilter } from '../filters/http-exception.filter';
 import {
+  buildCorsConfig,
   createCorsMiddleware,
   EXPOSED_RESPONSE_HEADERS,
   oidcIssuerOrigin,
@@ -348,13 +349,49 @@ describe('createCorsMiddleware', () => {
   });
 
   // 上のテスト群は「ミドルウェアの中身」しか見ない＝main.ts から app.use を消しても全部緑になる。
-  // 配線が生きていることは bootstrap のソースを文字列で pin して守る（bootstrap は起動副作用が
+  // 配線が生きていることは bootstrap のソースで pin して守る（bootstrap は起動副作用が
   // 大きく import できないため、この形が最も安い）。
+  //
+  // d1354: 「行を消す」だけでなく「コメントアウトで無効化する」も捕まえる。生の文字列を見ると
+  // `// app.use(createCorsMiddleware(...))` でも一致して緑になる（実測）。コメントを落としてから見る。
   it('main.ts が本ミドルウェアを実際に配線している', () => {
-    const mainSource = readFileSync(join(__dirname, '../../main.ts'), 'utf8');
+    const mainSource = withoutComments(readFileSync(join(__dirname, '../../main.ts'), 'utf8'));
 
     expect(mainSource).toContain('createCorsMiddleware');
     expect(mainSource).toMatch(/app\.use\(\s*createCorsMiddleware\(/);
+  });
+
+  // この検査自身が「無効化」を見逃さないこと（コメントを落とす処理の効き目）。
+  it('配線の読み取りは、コメントアウトで無効化された行を配線と見なさない', () => {
+    const disabled = withoutComments('// app.use(createCorsMiddleware(buildCorsConfig(env)));');
+    expect(disabled).not.toMatch(/app\.use\(\s*createCorsMiddleware\(/);
+  });
+
+  // d1354: 組み立てを main.ts から buildCorsConfig へ出した。ここを直接呼べるので、
+  // 「sameOrigins を渡している」ことをソース文字列ではなく値で固定できる。
+  it('buildCorsConfig は CORS_ORIGIN と OIDC_ISSUER の両方を設定へ写す（d1354）', () => {
+    const config = buildCorsConfig({
+      CORS_ORIGIN: 'https://rete.example.com , https://alt.example.com',
+      OIDC_ISSUER: 'https://id.example.com/api/v1/oidc',
+    });
+    expect(config.allowedOrigins).toEqual(['https://rete.example.com', 'https://alt.example.com']);
+    // sameOrigins が空だと end_session の確認フォーム（同一オリジン POST）が 403 で止まる。
+    expect(config.sameOrigins).toEqual(['https://id.example.com']);
+  });
+
+  it('buildCorsConfig は既定値と、解釈できない issuer の扱いを固定する（d1354）', () => {
+    expect(buildCorsConfig({}).allowedOrigins).toEqual(['http://localhost:3000']);
+    // OIDC_ISSUER 未設定なら PORT から provider と同じ既定を作る。
+    expect(buildCorsConfig({ PORT: '3011' }).sameOrigins).toEqual(['http://localhost:3011']);
+    // 解釈できない値は載せない（undefined を配列へ残さない）。
+    expect(buildCorsConfig({ OIDC_ISSUER: 'not a url' }).sameOrigins).toEqual([]);
+  });
+
+  it('main.ts は組み立てを buildCorsConfig に任せ、自分で sameOrigins を書かない（d1354）', () => {
+    const mainSource = readFileSync(join(__dirname, '../../main.ts'), 'utf8');
+    expect(mainSource).toContain('buildCorsConfig(process.env)');
+    // 判断を main.ts へ戻すと、値で固定できない配線に逆戻りする。
+    expect(mainSource).not.toContain('oidcIssuerOrigin(');
   });
 
   // cmn-0347: CORS は session より**前**に適用する（helmet → cors → session の順）。
@@ -362,7 +399,7 @@ describe('createCorsMiddleware', () => {
   // （express は app.use の登録順に実行する）、preflight やヘッダ露出の扱いが変わってしまう。
   // 順序の崩れをソース文字列で機械検出する（同ファイルの配線 pin と同じ流儀）。
   it('main.ts のミドルウェア適用順が helmet → cors → session である（cors を session より後ろへ移すと落ちる）', () => {
-    const mainSource = readFileSync(join(__dirname, '../../main.ts'), 'utf8');
+    const mainSource = withoutComments(readFileSync(join(__dirname, '../../main.ts'), 'utf8'));
 
     const helmetIdx = mainSource.indexOf('app.use(helmet(');
     // d1269: 配線が複数行になった（sameOrigins を渡す）ため、改行を許す正規表現で位置を取る。
@@ -377,3 +414,11 @@ describe('createCorsMiddleware', () => {
     expect(corsIdx).toBeLessThan(sessionIdx);
   });
 });
+
+/**
+ * 行コメントとブロックコメントを落とす（d1354）。
+ * コメントアウトで無効化した配線を「在る」と読み違えないため、ソースを見る検査は必ずこれを通す。
+ */
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+}

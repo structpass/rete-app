@@ -120,9 +120,9 @@ describe('ChatService', () => {
    * 対象不在の 404 は日本語の共通文言で返す（v2-238）。
    *
    * 旧文言は `Chat theme with id ${id} not found` のように英語＋内部 ID を service で組み立てており、
-   * Desk の操作トースト（features/desk/lib/api-error.ts が backend の error.message を surface する）に
-   * そのまま出ていた。文言は chat.constants.ts へ集約したので、8 経路すべてが同じ定数で返ることを
-   * 固定する（1 経路だけ直して他が英語のまま残る形を検出する）。
+   * Desk の操作トースト（frontend の lib/error-utils.ts の extractErrorMessage が backend の
+   * error.message を surface する）にそのまま出ていた。文言は chat.constants.ts へ集約したので、
+   * 8 経路すべてが同じ定数で返ることを固定する（1 経路だけ直して他が英語のまま残る形を検出する）。
    */
   it('対象不在の 404 は日本語の共通文言で返る（内部 ID を載せない・v2-238）', async () => {
     mockRepo.findThemeDetail.mockResolvedValue(null);

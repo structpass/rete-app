@@ -3,9 +3,9 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import { runInSerializableTransaction } from '../../../common/database/serializable-tx';
 import {
-  nextSortOrder,
   buildArchiveUpdate,
   cascadeArchiveSpacesByProjectIds,
+  nextSortOrder,
 } from '../../../common/services/container.helper';
 
 /**
@@ -40,7 +40,9 @@ export class OrganizationsRepository {
    */
   async createWithMembership(name: string, userId: string): Promise<OrganizationRow> {
     return runInSerializableTransaction(this.prisma, async (tx) => {
-      const sortOrder = await nextSortOrder(() => tx.organization.count());
+      // d1357: 採番は「件数」ではなく「最大値 + 1」。count は物理削除を数えないため、
+      // 削除を挟むと既存行と同じ番号が振られる（実測: 2629 行で count=2629 / max+1=2637）。
+      const sortOrder = await nextSortOrder(tx.organization, {});
       const org = await tx.organization.create({
         data: { name, sortOrder },
         select: organizationSelect,

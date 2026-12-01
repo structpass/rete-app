@@ -12,6 +12,8 @@ const mockPrisma = {
     findFirst: jest.fn(),
     update: jest.fn(),
     count: jest.fn(),
+    // d1357: 採番は max(sort_order) + 1（count は物理削除を数えない）。
+    aggregate: jest.fn(),
   },
   membership: {
     findMany: jest.fn(),
@@ -40,28 +42,44 @@ describe('SpacesRepository', () => {
   // ---- CHANNEL ----
 
   describe('createChannel', () => {
-    it('sortOrder を count で算出し space.create を呼ぶ', async () => {
+    it('sortOrder を max+1 で採番し space.create を呼ぶ（d1357）', async () => {
       const row = makeSpaceRow({
         kind: 'CHANNEL',
         projectId: 'proj-1',
         name: 'general',
         sortOrder: 0,
       });
-      mockPrisma.space.count.mockResolvedValue(0);
+      mockPrisma.space.aggregate.mockResolvedValue({ _max: { sortOrder: null } });
       mockPrisma.space.create.mockResolvedValue(row);
 
       const result = await repo.createChannel('proj-1', 'general');
 
-      expect(mockPrisma.space.count).toHaveBeenCalledWith({
+      // 採番は「同じ範囲の最大値 + 1」。count と違い、削除された行があっても既存と重ならない。
+      expect(mockPrisma.space.aggregate).toHaveBeenCalledWith({
         where: { projectId: 'proj-1', kind: 'CHANNEL' },
+        _max: { sortOrder: true },
       });
       expect(mockPrisma.space.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ kind: 'CHANNEL', projectId: 'proj-1', name: 'general' }),
+          data: expect.objectContaining({
+            kind: 'CHANNEL',
+            projectId: 'proj-1',
+            name: 'general',
+            sortOrder: 0,
+          }),
         }),
       );
       expect(result.id).toBe(row.id);
       expect(result.kind).toBe('CHANNEL');
+    });
+
+    it('既存の最大が 4 なら 5 を振る（count 方式のように件数へ戻さない・d1357）', async () => {
+      mockPrisma.space.aggregate.mockResolvedValue({ _max: { sortOrder: 4 } });
+      mockPrisma.space.create.mockResolvedValue(makeSpaceRow({ kind: 'CHANNEL' }));
+
+      await repo.createChannel('proj-1', 'next');
+
+      expect(mockPrisma.space.create.mock.calls[0][0].data.sortOrder).toBe(5);
     });
   });
 
@@ -103,7 +121,7 @@ describe('SpacesRepository', () => {
         ownerId: null,
         name: 'dev-group',
       });
-      mockPrisma.space.count.mockResolvedValue(2);
+      mockPrisma.space.aggregate.mockResolvedValue({ _max: { sortOrder: 1 } });
       mockPrisma.space.create.mockResolvedValue(row);
       mockPrisma.membership.create.mockResolvedValue({});
 

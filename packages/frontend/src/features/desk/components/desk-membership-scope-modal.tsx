@@ -14,7 +14,7 @@ import {
 } from '@/features/settings/lib/memberships-api';
 import { DeskMemberPicker } from './desk-member-picker';
 import type { Account } from '@/features/tasks/lib/api';
-import { apiErrorMessage } from '../lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 import { avatarClassFor, avatarChar } from '../lib/avatar';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { OverlayDialog } from '@/components/ui/overlay-dialog';
@@ -134,7 +134,7 @@ export function DeskMembershipScopeModal({
         await reload();
         return true;
       } catch (e) {
-        const msg = apiErrorMessage(e, 'メンバーの削除に失敗しました');
+        const msg = extractErrorMessage(e, 'メンバーの削除に失敗しました');
         setActionError(msg);
         toast.error(msg);
         return false;
@@ -162,7 +162,7 @@ export function DeskMembershipScopeModal({
     } catch (e) {
       if (token !== reloadTokenRef.current) return;
       // dsk-0329 項目 4: 一覧再読込失敗も inline 赤帯 + toast.error の両方を出す（crud-ui 標準）。
-      const msg = apiErrorMessage(e, 'メンバー一覧の取得に失敗しました');
+      const msg = extractErrorMessage(e, 'メンバー一覧の取得に失敗しました');
       setActionError(msg);
       toast.error(msg);
     } finally {
@@ -204,7 +204,7 @@ export function DeskMembershipScopeModal({
       // 連続で行う導線のため null を返し、ピッカーは開いたままにする（dsk-0306 と同方針）。
       return null;
     } catch (e) {
-      const msg = apiErrorMessage(e, 'メンバーの追加に失敗しました');
+      const msg = extractErrorMessage(e, 'メンバーの追加に失敗しました');
       setActionError(msg);
       toast.error(msg);
       return null;
@@ -224,7 +224,7 @@ export function DeskMembershipScopeModal({
       toast.success('ロールを変更しました');
       await reload();
     } catch (e) {
-      const msg = apiErrorMessage(e, 'ロールの変更に失敗しました');
+      const msg = extractErrorMessage(e, 'ロールの変更に失敗しました');
       setActionError(msg);
       toast.error(msg);
     } finally {

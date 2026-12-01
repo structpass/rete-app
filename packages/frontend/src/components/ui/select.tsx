@@ -4,6 +4,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { cn } from '@/lib/utils';
 import { ChevronDown, Check } from 'lucide-react';
+import { useEscapeConsume } from '@/hooks/use-escape-consume';
 
 interface SelectContextValue {
   value: string;
@@ -75,10 +76,6 @@ function Select({
       setOpen(false);
     };
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-
     // cmn-0181: mousedown の RAF 遅延登録でリスナー残留は起きない（cleanup の cancelAnimationFrame と
     // removeEventListener が同一 effect クロージャの timer / handler を掴むため、未発火なら登録自体が起きず
     // 発火済みなら解除が当たる）。トリガは onClick のため即時登録でも自己クローズしないが、set-0142 で
@@ -86,14 +83,22 @@ function Select({
     const timer = requestAnimationFrame(() => {
       document.addEventListener('mousedown', handleMouseDown);
     });
-    document.addEventListener('keydown', handleKeyDown);
 
     return () => {
       cancelAnimationFrame(timer);
       document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open]);
+
+  // d1298: Esc の処理は共通の消費フックへ委譲する。以前はこの effect が document の bubble で
+  // setOpen(false) するだけで stopPropagation をしなかった。OverlayDialog の中に置いた時、
+  // パネルの React onKeyDown が先に走って親（編集画面）を閉じてしまい、候補だけを閉じるつもりが
+  // 画面ごと閉じていた。useEscapeConsume はスタック末尾（＝いま開いている最前面）だけが消費し、
+  // stopPropagation で親へ流さない。IME 変換確定の Esc も無視する。
+  // capture: true にする理由 = OverlayDialog のパネルは React の bubble 段で Esc を stopPropagation する。
+  // 同じ bubble 段に並べると負ける（パネルの方が深い＝先に走る）。document の capture 段で先に
+  // 消費すれば、候補だけが閉じて親の編集画面は残る（d1298 の再現条件）。
+  useEscapeConsume(() => setOpen(false), { enabled: open, capture: true });
 
   return (
     <SelectContext.Provider

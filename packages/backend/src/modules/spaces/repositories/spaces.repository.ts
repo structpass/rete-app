@@ -52,9 +52,9 @@ export class SpacesRepository {
   /** チャネルを作成する。membership 不要（CHANNEL は project membership で可視）。 */
   async createChannel(projectId: string, name: string): Promise<SpaceRow> {
     return runInSerializableTransaction(this.prisma, async (tx) => {
-      const sortOrder = await nextSortOrder(() =>
-        tx.space.count({ where: { projectId, kind: 'CHANNEL' } }),
-      );
+      // d1357: 採番は「最大値 + 1」。count は物理削除を数えないため、削除を挟むと同じ番号が振られる
+      // （実測: 中間の 1 行を消してから作ると sort_order が重複した）。
+      const sortOrder = await nextSortOrder(tx.space, { projectId, kind: 'CHANNEL' });
       return tx.space.create({
         data: { kind: 'CHANNEL', projectId, name, sortOrder },
         select: spaceSelect,
@@ -82,7 +82,8 @@ export class SpacesRepository {
   /** グループと creator の GROUP ADMIN membership を同一 tx で作成する（ADR 0037 §5）。 */
   async createGroupWithMembership(name: string, userId: string): Promise<SpaceRow> {
     return runInSerializableTransaction(this.prisma, async (tx) => {
-      const sortOrder = await nextSortOrder(() => tx.space.count({ where: { kind: 'GROUP' } }));
+      // d1357: 採番は「最大値 + 1」（count は物理削除を数えない）。
+      const sortOrder = await nextSortOrder(tx.space, { kind: 'GROUP' });
       const space = await tx.space.create({
         data: { kind: 'GROUP', name, sortOrder },
         select: spaceSelect,

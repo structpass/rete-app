@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import session from 'express-session';
 import passport from 'passport';
 import { AppModule } from './app.module';
-import { createCorsMiddleware, oidcIssuerOrigin } from './common/security/cors.middleware';
+import { buildCorsConfig, createCorsMiddleware } from './common/security/cors.middleware';
 import { createSessionStore } from './common/session/session-store.config';
 import {
   assertValidNodeEnv,
@@ -13,6 +13,7 @@ import {
   PLACEHOLDER_MARKERS,
   validateDatabasePoolLimits,
   validateOidcRpSecretsInProduction,
+  validateReferenceIntegrationInProduction,
 } from './common/config/env-validation';
 import { API_GLOBAL_PREFIX } from './common/config/api-routes';
 import { parseMfaTotpEncKey } from './common/security/secret-crypto';
@@ -92,6 +93,8 @@ function validateProductionSecrets(): void {
   // 表へ RP を足した時に登録だけ増えて本番の資格情報検査が素通りする（fail-open）。
   // 未設定の RP は連携を使わないので検査しない（cmn-0230）。
   problems.push(...validateOidcRpSecretsInProduction());
+  // d1350: reference 連携の宛先。既定はコンテナ自身（localhost:3001）で、本番では reference へ届かない。
+  problems.push(...validateReferenceIntegrationInProduction());
   if (problems.length > 0) {
     throw new Error(`Insecure production secrets:\n  - ${problems.join('\n  - ')}`);
   }
@@ -133,22 +136,13 @@ async function bootstrap() {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
 
   // CORS設定（カンマ区切りで複数オリジン対応）
-  const rawOrigins = process.env.CORS_ORIGIN || 'http://localhost:3000';
-  const allowedOrigins = rawOrigins.split(',').map((o) => o.trim());
-
-  // 判定と expose ヘッダの本体は common/security/cors.middleware.ts（spec で固定するため切り出し）。
   // d1264/d1265: Reference の表示設定の写しを廃止したため、クロスサービス限定の追加許可
   // （CROSS_SERVICE_CORS_ORIGIN と対象ルート CROSS_SERVICE_ROUTES）は配線ごと撤去した。
   // d1269: 同一オリジン判定の根拠に「自分の公開オリジン（OIDC_ISSUER のオリジン）」を渡す。
   // リバプロが Host を書き換えても end_session の確認フォーム（同一オリジン POST）が通る。
-  app.use(
-    createCorsMiddleware({
-      allowedOrigins,
-      sameOrigins: [oidcIssuerOrigin(process.env.OIDC_ISSUER, process.env.PORT)].filter(
-        (origin): origin is string => typeof origin === 'string',
-      ),
-    }),
-  );
+  // d1354: 組み立ては common/security/cors.middleware.ts の buildCorsConfig へ出した
+  // （main.ts に埋めたままだと、sameOrigins を渡す行を消しても spec が緑のままだった）。
+  app.use(createCorsMiddleware(buildCorsConfig(process.env)));
 
   // express-session + passport（Rete 自身のログイン session）。
   // OIDC provider は自前 cookie + adapter で session を持つため、これは Hub 等アプリ側の認証用。

@@ -9,6 +9,8 @@ import { installTxPassthrough } from '../../../__tests__/tx-passthrough';
 const txMock = {
   organization: {
     count: jest.fn(),
+    // d1357: 採番は max(sort_order) + 1。
+    aggregate: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
   },
@@ -58,7 +60,7 @@ describe('OrganizationsRepository', () => {
   describe('createWithMembership', () => {
     it('$transaction 内で organization.create と ADMIN membership.create を発行し OrganizationRow を返すこと（ADR 0037 §5）', async () => {
       const orgRow = makeOrganizationRow({ name: 'テスト組織' });
-      txMock.organization.count.mockResolvedValue(0);
+      txMock.organization.aggregate.mockResolvedValue({ _max: { sortOrder: null } });
       txMock.organization.create.mockResolvedValue(orgRow);
       txMock.membership.create.mockResolvedValue({});
 
@@ -84,7 +86,7 @@ describe('OrganizationsRepository', () => {
 
     it('membership は role=ADMIN・scopeType=ORGANIZATION で作成する（作成者自動昇格）', async () => {
       const orgRow = makeOrganizationRow();
-      txMock.organization.count.mockResolvedValue(2);
+      txMock.organization.aggregate.mockResolvedValue({ _max: { sortOrder: 1 } });
       txMock.organization.create.mockResolvedValue(orgRow);
       txMock.membership.create.mockResolvedValue({});
 
@@ -96,15 +98,18 @@ describe('OrganizationsRepository', () => {
       expect(membershipCall.data.accountId).toBe('acc-9');
     });
 
-    it('sortOrder は organization.count の結果（既存行数）を採番する（nextSortOrder）', async () => {
-      txMock.organization.count.mockResolvedValue(3);
+    it('sortOrder は organization.aggregate の最大値 + 1 を採番する（count は削除を数えない・d1357）', async () => {
+      txMock.organization.aggregate.mockResolvedValue({ _max: { sortOrder: 2 } });
       const orgRow = makeOrganizationRow({ sortOrder: 3 });
       txMock.organization.create.mockResolvedValue(orgRow);
       txMock.membership.create.mockResolvedValue({});
 
       await repo.createWithMembership('組織C', 'acc-1');
 
-      expect(txMock.organization.count).toHaveBeenCalledTimes(1);
+      expect(txMock.organization.aggregate).toHaveBeenCalledWith({
+        where: {},
+        _max: { sortOrder: true },
+      });
       expect(txMock.organization.create.mock.calls[0][0].data.sortOrder).toBe(3);
     });
   });

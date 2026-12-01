@@ -48,6 +48,8 @@ const OIDC_ENV_KEYS = [
   'OIDC_REFERENCE_CLIENT_ID',
   'OIDC_REFERENCE_CLIENT_SECRET',
   'OIDC_REFERENCE_REDIRECT_URIS',
+  // d1282: reference も RP 起点ログアウトの戻り先 env を持つ。親プロセスの .env から混入させない。
+  'OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS',
   'OIDC_GMIS_CLIENT_ID',
   'OIDC_GMIS_CLIENT_SECRET',
   'OIDC_GMIS_REDIRECT_URIS',
@@ -1070,9 +1072,10 @@ describe('buildOidcConfiguration', () => {
 
     it('既存 grant を返す際に accountId / clientId の一致を検証しないこと（factory 単体の現状挙動・cmn-0214）', async () => {
       // factory 単体では別アカウント／別クライアント由来の grant をそのまま返す。
-      // ただし provider 側の loadGrant（oidc-provider/lib/actions/authorization/load_grant.js:11-16）が
-      // accountId / clientId の不一致を検出して throw するため、システム全体としては cross-account
-      // grant 再利用は阻止される。本 spec は factory の境界条件だけを記録する。
+      // ただし provider 側の loadGrant（oidc-provider 9.12.2 の
+      // lib/actions/authorization/session.js:23-33）が accountId / clientId の不一致を検出して throw する
+      // ため、システム全体としては cross-account grant 再利用は阻止される。本 spec は factory の
+      // 境界条件だけを記録する。
       // 将来 factory 側にも同種チェックを入れるなら、この assertion を是正後の期待値へ書き換える。
       const { GrantMock } = makeGrant();
       GrantMock.find.mockResolvedValue({
@@ -1350,10 +1353,23 @@ describe('post_logout_redirect_uris（d1269）', () => {
     expect(built.oidc.clients?.[0].post_logout_redirect_uris).toBeUndefined();
   });
 
-  it('Reference は戻り先 env を持たないので、設定しても登録は変わらない（対象を広げない）', async () => {
+  // d1282: Reference の自前ログアウトも Rete の end_session を使う（GMIS と同型）。戻り先を client
+  // 登録へ入れないと provider が post_logout_redirect_uri を拒否し、Reference のログイン画面へ戻れない。
+  it('OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS を設定すると Reference の client に戻り先が入る（d1282）', async () => {
     process.env.OIDC_REFERENCE_CLIENT_SECRET = 's3cret';
     process.env.OIDC_REFERENCE_REDIRECT_URIS = 'https://ref.example.com/cb';
-    process.env.OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS = 'https://ref.example.com/login';
+    process.env.OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS = 'http://localhost:3000/login';
+
+    const built = await build();
+
+    expect(built.oidc.clients?.[0].post_logout_redirect_uris).toEqual([
+      'http://localhost:3000/login',
+    ]);
+  });
+
+  it('Reference の戻り先が未設定なら post_logout_redirect_uris を渡さない（従来挙動）', async () => {
+    process.env.OIDC_REFERENCE_CLIENT_SECRET = 's3cret';
+    process.env.OIDC_REFERENCE_REDIRECT_URIS = 'https://ref.example.com/cb';
 
     const built = await build();
 

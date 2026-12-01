@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { LOGIN_LOCKOUT_CONFIG } from './login-lockout.config';
 import { AccountRepository } from './repositories/account.repository';
 import { LoginSettingsService } from '../login-settings/login-settings.service';
+import { PUBLISHED_DEFAULT_ADMIN_PASSWORD } from '../../common/security/published-default-credentials';
 
 // argon2 は重い & 環境依存なのでモックする。検証ロジック（分岐 / 漏洩防止）に焦点を当てる。
 jest.mock('@node-rs/argon2', () => ({
@@ -30,6 +31,7 @@ describe('AuthService', () => {
   let loginSettings: { getEffectivePasswordPolicy: jest.Mock };
 
   const lockoutConfig = { maxAttempts: 5, lockoutMs: 15 * 60_000 };
+  const adminEmail = 'admin@rete.local';
 
   /** 緩いポリシー（最小桁数 8・文字種要求なし）。changePassword の既定。 */
   const lenientPolicy = {
@@ -102,6 +104,29 @@ describe('AuthService', () => {
           .digest('base64url'),
       });
       expect(user).not.toHaveProperty('passwordHash');
+    });
+
+    // d1414（ADR 0098）: 公開リポに載っている既定パスワードは、管理者には通さない。
+    // ハッシュ照合は通る（＝DB 上はその値）のに、入口で止まることを確かめる。
+    it('管理者が公開既定パスワードのままだと、照合が通っても 401 で止める（失敗として数える）', async () => {
+      accounts.findByEmail.mockResolvedValue(activeAccount);
+      mockedVerify.mockResolvedValue(true);
+
+      await expect(
+        service.validateCredentials(adminEmail, PUBLISHED_DEFAULT_ADMIN_PASSWORD),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      // パスワード不一致と同じ後処理（失敗カウント・ロック判定）を通す＝理由を外から読ませない。
+      expect(accounts.registerFailedAttempt).toHaveBeenCalledTimes(1);
+    });
+
+    it('一般利用者（MEMBER）は既定パスワードでも通す（既定値の拒否は管理者だけ）', async () => {
+      accounts.findByEmail.mockResolvedValue({ ...activeAccount, role: Role.MEMBER });
+      mockedVerify.mockResolvedValue(true);
+
+      const user = await service.validateCredentials(adminEmail, PUBLISHED_DEFAULT_ADMIN_PASSWORD);
+
+      expect(user.role).toBe(Role.MEMBER);
+      expect(accounts.registerFailedAttempt).not.toHaveBeenCalled();
     });
 
     it('アカウント不在でも dummy verify を 1 回回してから一律 401（timing 均一化）', async () => {

@@ -21,9 +21,9 @@ vi.mock('@/features/auth/hooks/use-password-policy', () => ({
   usePasswordPolicy: () => ({ rules: [], allSatisfied: true, policyLoaded: true }),
 }));
 
-// ── apiErrorMessage: error.message を素直に取り出す（axios 依存を切る）──
-vi.mock('@/features/settings/lib/api-error', () => ({
-  apiErrorMessage: (err: unknown, fallback: string) => {
+// ── extractErrorMessage: error.message を素直に取り出す（axios 依存を切る）──
+vi.mock('@/lib/error-utils', () => ({
+  extractErrorMessage: (err: unknown, fallback: string) => {
     const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data
       ?.error?.message;
     return typeof msg === 'string' && msg.length > 0 ? msg : fallback;

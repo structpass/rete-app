@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { SpaceDto } from '@rete/shared';
 import { updateSpace } from '../lib/api';
-import { apiErrorMessage } from '../lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 
 /**
  * 器（Space）更新導線の共有 hook（CM-2 rete-desk-0143・チャネル / dsk-0366 でグループも共用）。
@@ -24,7 +24,7 @@ export function useUpdateSpace() {
       toast.success(`「${space.name}」に変更しました`);
       return space;
     } catch (e) {
-      toast.error(apiErrorMessage(e, '名前の変更に失敗しました'));
+      toast.error(extractErrorMessage(e, '名前の変更に失敗しました'));
       return null;
     } finally {
       setSubmitting(false);
@@ -38,7 +38,7 @@ export function useUpdateSpace() {
       toast.success(`「${space.name}」をアーカイブしました`);
       return space;
     } catch (e) {
-      toast.error(apiErrorMessage(e, 'アーカイブに失敗しました'));
+      toast.error(extractErrorMessage(e, 'アーカイブに失敗しました'));
       return null;
     } finally {
       setSubmitting(false);

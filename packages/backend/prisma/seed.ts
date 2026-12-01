@@ -19,19 +19,23 @@ import { dirname, resolve } from 'path';
 // set-0096: 姓・名分割は backend common の SSOT を使う（invite / migration と同型）。
 import { splitDisplayName } from '../src/common/display-name';
 import { validateDatabasePoolLimits } from '../src/common/config/env-validation';
+// d1414: 公開リポに平文で載っている既定の管理者パスワードは、開発起動でも使わせない（ADR 0098）。
+import { requireSeedPasswords } from '../src/common/security/published-default-credentials';
+import { runInSerializableTransaction } from '../src/common/database/serializable-tx';
+import { nextSortOrder } from '../src/common/services/container.helper';
 
 const prisma = new PrismaClient();
 
 // シード実行時刻の基準。チャットの createdAt / lastMessageAt をこの時点からの相対で配置する。
 const NOW = new Date();
 
-// dev 用ログインアカウント。譲渡先・本番では SEED_ADMIN_PASSWORD を必ず変更する。
+// dev 用ログインアカウント。管理者の既定パスワードは持たない（ADR 0098）。seed を流す人は
+// SEED_ADMIN_PASSWORD に自分で決めた値を入れる。未設定・公開リポ掲載の既定値のままでは
+// main() 冒頭で止まる（公開リポを clone した誰でも同じ値で管理者に入れる状態を作らない）。
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@rete.local';
-// 既定（= 公開リポジトリに平文で存在する）パスワード。強制パスワード変更フローを撤去したため、
-// この値のまま admin が OIDC ログインできてしまう。production では未設定を main() 冒頭で fail-fast 禁止する。
-const DEFAULT_ADMIN_PASSWORD = 'ReteAdmin1234!';
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? DEFAULT_ADMIN_PASSWORD;
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD;
 // デモ連携アカウント共通パスワード（dev のみ）。SSO 動作確認用に frictionless にしておく。
+// 田中 太郎（ADMIN）もこの値で作るため、既定値を残すかの判断は認証側でも同じ扱いになる（ADR 0098）。
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? 'ReteDemo1234!';
 
 // 初期管理者の OIDC sub（= rete Account.id）。struct-pass-reference 側 seed の User.oidcSub と
@@ -176,27 +180,16 @@ async function main() {
         'Set ALLOW_SEED=1 to seed explicitly (e.g. production restore).',
     );
   }
-  // 強制パスワード変更フロー撤去に伴う安全弁。production で SEED_ADMIN_PASSWORD 未設定（= 既定の公開
-  // パスワードのまま）の seed を拒否する。既知パスワードで IdP admin が奪取され全 RP へ SSO 横展開
-  // されるのを技術的に防ぐ（operational-policy §4: env 必須値は起動時 fail-fast）。
-  if (process.env.NODE_ENV === 'production' && !process.env.SEED_ADMIN_PASSWORD) {
-    throw new Error(
-      'SEED_ADMIN_PASSWORD must be set in production. Refusing to seed bootstrap admin with the public default password.',
-    );
-  }
-  // 同じ安全弁をデモアカウント共通パスワードにも適用する。production で SEED_DEMO_PASSWORD 未設定
-  // （= 公開リポ掲載の既定パスワード）の seed を拒否し、既知パスワードでのデモアカウント奪取を防ぐ。
-  if (process.env.NODE_ENV === 'production' && !process.env.SEED_DEMO_PASSWORD) {
-    throw new Error(
-      'SEED_DEMO_PASSWORD must be set in production. Refusing to seed demo accounts with the public default password.',
-    );
-  }
+  // d1414（ADR 0098）: 管理者の既定パスワードは配らない。環境（dev を含む）を問わず、seed を流す人は
+  // 自分で決めた値を入れる。判定は published-default-credentials に集約し、認証側の拒否と同じ表を使う
+  // （seed だけ・認証側だけ、という片側の穴を作らない）。
+  const { adminPassword, demoPassword } = requireSeedPasswords(ADMIN_PASSWORD, DEMO_PASSWORD);
 
   // identity SoT の初期管理者（bootstrap）。id を BOOTSTRAP_ADMIN_SUB に固定。
   // 強制パスワード変更フローは撤去済みのため「パスワード変更済み」状態（mustChangePassword=false）で配布し、
   // 初回から無入力でシームレス SSO が通るようにする。譲渡先・本番は SEED_ADMIN_PASSWORD を必ず変更する運用。
   console.log('Seeding bootstrap admin account...');
-  const adminPasswordHash = await hash(ADMIN_PASSWORD);
+  const adminPasswordHash = await hash(adminPassword);
   await upsertAccount({
     id: BOOTSTRAP_ADMIN_SUB,
     email: ADMIN_EMAIL,
@@ -210,13 +203,15 @@ async function main() {
   // SSO デモ連携アカウント。reference 側 seed と sub / email / name を揃えてある。
   // mustChangePassword=false で frictionless にログイン → reference で role 別の権限を体験できる。
   console.log('Seeding SSO demo accounts...');
-  const demoPasswordHash = await hash(DEMO_PASSWORD);
+  const demoPasswordHash = await hash(demoPassword);
   for (const def of DEMO_ACCOUNT_DEFS) {
     // 田中 太郎 はテナント管理者（掲示板の発信者）。他のデモアカウントは MEMBER（閲覧のみ）。
     const role = def.id === DEMO_SUBS.tanaka ? Role.ADMIN : Role.MEMBER;
+    // d1414（ADR 0098）: 管理者にはデモ共通値（公開リポ掲載）を配らない。公開値のまま管理者に
+    // 入れる状態を残さないため、ADMIN のアカウントは運営が決めた管理者パスワードを使う。
     await upsertAccount({
       ...def,
-      passwordHash: demoPasswordHash,
+      passwordHash: role === Role.ADMIN ? adminPasswordHash : demoPasswordHash,
       mustChangePassword: false,
       role,
     });
@@ -418,63 +413,51 @@ const EXT_MEMBERSHIPS: {
 async function seedCM2() {
   console.log('Seeding CM-2 organizations / projects / spaces / memberships...');
 
-  // 1. デフォルト org/project/channel（ADR 0037 §8 移行②の固定 ID）。
-  await prisma.organization.upsert({
-    where: { id: DEFAULT_ORG_ID },
-    update: {},
-    create: { id: DEFAULT_ORG_ID, name: '株式会社 Struct Pass', sortOrder: 0 },
-  });
-  await prisma.project.upsert({
-    where: { id: DEFAULT_PROJECT_ID },
-    update: {},
-    create: {
-      id: DEFAULT_PROJECT_ID,
-      organizationId: DEFAULT_ORG_ID,
-      name: 'General',
-      sortOrder: 0,
-    },
-  });
-  await prisma.space.upsert({
-    where: { id: DEFAULT_CHANNEL_ID },
-    update: {},
-    create: {
-      id: DEFAULT_CHANNEL_ID,
-      kind: 'CHANNEL',
-      projectId: DEFAULT_PROJECT_ID,
-      name: '全体共通',
-      sortOrder: 0,
-    },
+  // 既存の番号は保持し、未作成の器は通常の作成と同じ範囲の末尾に追加する。
+  await runInSerializableTransaction(prisma, async (tx) => {
+    const organizations = [{ id: DEFAULT_ORG_ID, name: '株式会社 Struct Pass' }, ...EXT_ORGS];
+    for (const { id, name } of organizations) {
+      const sortOrder = await nextSortOrder(tx.organization, {});
+      await tx.organization.upsert({ where: { id }, update: {}, create: { id, name, sortOrder } });
+    }
+
+    const projects = [
+      { id: DEFAULT_PROJECT_ID, organizationId: DEFAULT_ORG_ID, name: 'General' },
+      ...EXT_PROJECTS,
+    ];
+    for (const { id, organizationId, name } of projects) {
+      const sortOrder = await nextSortOrder(tx.project, { organizationId });
+      await tx.project.upsert({
+        where: { id },
+        update: {},
+        create: { id, organizationId, name, sortOrder },
+      });
+    }
+
+    const channels = [
+      { id: DEFAULT_CHANNEL_ID, projectId: DEFAULT_PROJECT_ID, name: '全体共通' },
+      ...EXT_CHANNELS,
+    ];
+    for (const { id, projectId, name } of channels) {
+      const sortOrder = await nextSortOrder(tx.space, { kind: 'CHANNEL', projectId });
+      await tx.space.upsert({
+        where: { id },
+        update: {},
+        create: { id, kind: 'CHANNEL', projectId, name, sortOrder },
+      });
+    }
+
+    for (const { id, name } of EXT_GROUPS) {
+      const sortOrder = await nextSortOrder(tx.space, { kind: 'GROUP' });
+      await tx.space.upsert({
+        where: { id },
+        update: {},
+        create: { id, kind: 'GROUP', name, sortOrder },
+      });
+    }
   });
 
-  // 2. 追加組織 / プロジェクト / チャネル。
-  for (const o of EXT_ORGS) {
-    await prisma.organization.upsert({ where: { id: o.id }, update: {}, create: { ...o } });
-  }
-  for (const p of EXT_PROJECTS) {
-    await prisma.project.upsert({ where: { id: p.id }, update: {}, create: { ...p } });
-  }
-  for (const c of EXT_CHANNELS) {
-    await prisma.space.upsert({
-      where: { id: c.id },
-      update: {},
-      create: {
-        id: c.id,
-        kind: 'CHANNEL',
-        projectId: c.projectId,
-        name: c.name,
-        sortOrder: c.sortOrder,
-      },
-    });
-  }
-
-  // 3. GROUP / 個人メモ / 1:1 DM 器（kind ごとの列形状は CHECK 制約 space_kind_shape に従う）。
-  for (const [idx, g] of EXT_GROUPS.entries()) {
-    await prisma.space.upsert({
-      where: { id: g.id },
-      update: {},
-      create: { id: g.id, kind: 'GROUP', name: g.name, sortOrder: idx + 1 },
-    });
-  }
+  // 個人メモ / 1:1 DM 器（kind ごとの列形状は CHECK 制約 space_kind_shape に従う）。
   for (const [idx, m] of EXT_MEMOS.entries()) {
     await prisma.space.upsert({
       where: { id: m.id },

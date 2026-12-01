@@ -37,7 +37,7 @@ import {
   unlockMember,
   updateMember,
 } from '../lib/members-api';
-import { apiErrorMessage } from '../lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { OverlayDialog } from '@/components/ui/overlay-dialog';
 import { useDiscardConfirm } from '@/hooks/use-discard-confirm';
@@ -494,7 +494,7 @@ export function MembersScreen() {
       },
       {
         onBusyChange: setUnlocking,
-        onError: (err) => toast.error(apiErrorMessage(err, 'ロック解除に失敗しました')),
+        onError: (err) => toast.error(extractErrorMessage(err, 'ロック解除に失敗しました')),
       },
     );
   }
@@ -514,7 +514,8 @@ export function MembersScreen() {
       },
       {
         onBusyChange: setResettingMfa,
-        onError: (err) => toast.error(apiErrorMessage(err, '二段階認証のリセットに失敗しました')),
+        onError: (err) =>
+          toast.error(extractErrorMessage(err, '二段階認証のリセットに失敗しました')),
       },
     );
   }
@@ -528,7 +529,7 @@ export function MembersScreen() {
   // ── CSV エクスポート ──
   async function handleExport() {
     await download(() => downloadMembersCsv(), 'members.csv', {
-      onError: (err) => toast.error(apiErrorMessage(err, 'エクスポートに失敗しました')),
+      onError: (err) => toast.error(extractErrorMessage(err, 'エクスポートに失敗しました')),
     });
   }
 
@@ -604,7 +605,7 @@ export function MembersScreen() {
           // backend の意味あるメッセージを優先表示する）。
           const fallback =
             err instanceof SaveVerificationError ? SAVE_VERIFICATION_ERROR : '更新に失敗しました';
-          toast.error(apiErrorMessage(err, fallback));
+          toast.error(extractErrorMessage(err, fallback));
         },
       },
     );

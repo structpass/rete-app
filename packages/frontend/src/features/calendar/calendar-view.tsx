@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Search, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { PageTitle } from '@/components/shared/page-title';
 import { Button } from '@/components/ui/button';
 import { DiscardConfirmDialog } from '@/components/ui/discard-confirm-dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { FilterSearchInput } from '@/components/shared/filter-bar';
 import { TagFilterDropdown } from '@/components/tags/tag-filter-dropdown';
 import { TagPickerOverlay } from '@/components/tags/tag-picker-overlay';
 import { useHomePermissions } from '@/features/dashboard/hooks/home-permissions-context';
@@ -68,13 +69,13 @@ export function CalendarView() {
     <main className="sp-page calendar-page">
       <PageTitle title="カレンダー" />
       <div className="calendar-filter">
-        <Search size={16} />
-        <input
-          aria-label="件名・メモを検索"
+        {/* 検索窓の意匠は共通部品（Desk .desk-filter-keyword）を正本にする。虫眼鏡を input の
+            兄弟として直置きすると absolute なアイコンの基準が帯全体になり、枠の外へ出る。 */}
+        <FilterSearchInput
+          ariaLabel="件名・メモを検索"
           placeholder="件名・メモで検索…"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="sp-input"
+          onChange={setQuery}
         />
         <TagFilterDropdown
           tags={tags.tags.filter((t) => !t.archived)}

@@ -8,6 +8,7 @@ import {
   parseOidcRedirectUris,
   validateDatabasePoolLimits,
   validateOidcRpInProduction,
+  validateReferenceIntegrationInProduction,
   validateOidcRpSecretsInProduction,
   REQUIRED_DB_POOL_PARAMS,
   VALID_NODE_ENVS,
@@ -366,13 +367,17 @@ describe('validateDatabasePoolLimits（cmn-0251）', () => {
 
 // d1269: RP 起点ログアウトの戻り先（post_logout_redirect_uris の本番検査）。
 // 誤設定（URL でない・localhost 宛）だと、ログアウト後に戻れないまま完了画面で止まる。
-describe('post_logout_redirect_uris の本番検査（d1269）', () => {
+// d1282: reference も同じ戻り先 env を持つようになった（gmis と同型）ため、検査対象へ加わる。
+describe('post_logout_redirect_uris の本番検査（d1269・d1282）', () => {
   let envBackup: NodeJS.ProcessEnv;
   const KEYS = [
     'NODE_ENV',
     'OIDC_GMIS_CLIENT_SECRET',
     'OIDC_GMIS_REDIRECT_URIS',
     'OIDC_GMIS_POST_LOGOUT_REDIRECT_URIS',
+    'OIDC_REFERENCE_CLIENT_SECRET',
+    'OIDC_REFERENCE_REDIRECT_URIS',
+    'OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS',
   ];
 
   beforeEach(() => {
@@ -416,11 +421,22 @@ describe('post_logout_redirect_uris の本番検査（d1269）', () => {
     expect(validateOidcRpInProduction(OIDC_GMIS_RP)).toEqual([]);
   });
 
-  it('戻り先 env を持たない Reference は対象外（設定しても検査しない）', () => {
+  // d1282: reference も戻り先 env を持つようになった（Reference が自前ログアウトから Rete の
+  // end_session を使い、ログイン画面へ戻るため）。検査は gmis と同じ関数・同じ粒度で回る。
+  it('Reference も戻り先 env を検査する（localhost 宛は本番で起動エラー）', () => {
     process.env.NODE_ENV = 'production';
     process.env.OIDC_REFERENCE_CLIENT_SECRET = 'a'.repeat(40);
     process.env.OIDC_REFERENCE_REDIRECT_URIS = 'https://ref.example.com/cb';
     process.env.OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS = 'http://127.0.0.1:3000/login';
+    expect(validateOidcRpInProduction(OIDC_REFERENCE_RP).join('\n')).toMatch(
+      /OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS の値 "http:\/\/127\.0\.0\.1:3000\/login" は localhost 宛のため本番では使用できません/,
+    );
+  });
+
+  it('Reference の戻り先が未設定なら通す（provider は戻り先を受け取らず完了画面で止まるだけ）', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.OIDC_REFERENCE_CLIENT_SECRET = 'a'.repeat(40);
+    process.env.OIDC_REFERENCE_REDIRECT_URIS = 'https://ref.example.com/cb';
     expect(validateOidcRpInProduction(OIDC_REFERENCE_RP)).toEqual([]);
   });
 });
@@ -469,5 +485,104 @@ describe('validateOidcRpSecretsInProduction（表が SSOT・d1213）', () => {
     const problems = validateOidcRpInProduction(third).join('\n');
     expect(problems).toMatch(/OIDC_THIRD_CLIENT_SECRET looks like a placeholder/);
     expect(problems).toMatch(/OIDC_THIRD_REDIRECT_URIS に有効な値が1件も設定されていません/);
+  });
+});
+
+// d1350: reference 連携の宛先（入場券失効通知・object-types proxy）の本番検査。
+// 宛先の既定は `http://localhost:3001/api/v1`＝本番コンテナでは自分自身。未転送のまま本番へ出ると
+// 通知は 404 を握り潰し、種別取得は空応答へ縮退し、どちらも一度も本物の reference へ届かない。
+describe('validateReferenceIntegrationInProduction（d1350）', () => {
+  let envBackup: NodeJS.ProcessEnv;
+  const KEYS = ['NODE_ENV', 'INTEGRATION_SERVICE_TOKEN', 'REFERENCE_INTEGRATION_API_URL'];
+
+  beforeEach(() => {
+    envBackup = { ...process.env };
+    for (const key of KEYS) delete process.env[key];
+  });
+
+  afterEach(() => {
+    for (const key of KEYS) {
+      if (envBackup[key] === undefined) delete process.env[key];
+      else process.env[key] = envBackup[key];
+    }
+  });
+
+  it('token 未設定は検査しない（連携を使わない本番は従来どおり起動できる）', () => {
+    process.env.NODE_ENV = 'production';
+    delete process.env.INTEGRATION_SERVICE_TOKEN;
+    expect(validateReferenceIntegrationInProduction()).toEqual([]);
+  });
+
+  it('dev は宛先が既定のままでも止めない（ローカル単体で動かせる）', () => {
+    process.env.NODE_ENV = 'development';
+    process.env.INTEGRATION_SERVICE_TOKEN = 't'.repeat(40);
+    delete process.env.REFERENCE_INTEGRATION_API_URL;
+    expect(validateReferenceIntegrationInProduction()).toEqual([]);
+  });
+
+  it('token を設定した本番で宛先が未設定なら止める（既定はコンテナ自身）', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.INTEGRATION_SERVICE_TOKEN = 't'.repeat(40);
+    expect(validateReferenceIntegrationInProduction().join('\n')).toMatch(
+      /REFERENCE_INTEGRATION_API_URL が未設定です/,
+    );
+  });
+
+  it.each([
+    'http://localhost:3001/api/v1',
+    'http://localhost.:3001/api/v1',
+    'http://127.0.0.1:3001/api/v1',
+    'http://127.1.2.3:3001/api/v1',
+    'http://[::1]:3001/api/v1',
+    'http://[::ffff:127.0.0.1]:3001/api/v1',
+    'http://[::]:3001/api/v1',
+    'http://0.0.0.0:3001/api/v1',
+  ])('token を設定した本番で宛先がループバック（%s）なら止める', (value) => {
+    process.env.NODE_ENV = 'production';
+    process.env.INTEGRATION_SERVICE_TOKEN = 't'.repeat(40);
+    process.env.REFERENCE_INTEGRATION_API_URL = value;
+    expect(validateReferenceIntegrationInProduction().join('\n')).toMatch(
+      /は localhost 宛のため本番では使用できません/,
+    );
+  });
+
+  it('URL として読めない宛先は止める（使えない値のまま起動させない）', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.INTEGRATION_SERVICE_TOKEN = 't'.repeat(40);
+    process.env.REFERENCE_INTEGRATION_API_URL = 'not a url';
+    expect(validateReferenceIntegrationInProduction().join('\n')).toMatch(
+      /は http\(s\) の URL ではありません/,
+    );
+  });
+
+  // fetch が扱えない scheme は、通知も種別取得も必ず失敗する（d1350 と同じ「静かに縮退」型）。
+  // 既存の redirect URI 検査も scheme を見ており、そこと揃える。
+  it.each([
+    'ftp://reference-backend/api/v1',
+    'file:///etc/passwd',
+    'localhost:3001/api/v1',
+    'reference-backend:3001/api/v1',
+    'http:///api/v1',
+  ])('http(s) でない宛先（%s）は止める', (value) => {
+    process.env.NODE_ENV = 'production';
+    process.env.INTEGRATION_SERVICE_TOKEN = 't'.repeat(40);
+    process.env.REFERENCE_INTEGRATION_API_URL = value;
+    expect(validateReferenceIntegrationInProduction().join('\n')).toMatch(
+      /は http\(s\) の URL ではありません/,
+    );
+  });
+
+  it('共有 network の別名（reference-backend）は通す', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.INTEGRATION_SERVICE_TOKEN = 't'.repeat(40);
+    process.env.REFERENCE_INTEGRATION_API_URL = 'http://reference-backend:3001/api/v1';
+    expect(validateReferenceIntegrationInProduction()).toEqual([]);
+  });
+
+  it('https の外部ホストも通す（reference を別ホストに置く構成）', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.INTEGRATION_SERVICE_TOKEN = 't'.repeat(40);
+    process.env.REFERENCE_INTEGRATION_API_URL = 'https://ref.example.com/api/v1';
+    expect(validateReferenceIntegrationInProduction()).toEqual([]);
   });
 });

@@ -6,6 +6,7 @@ import { MfaService } from '../mfa/mfa.service';
 import { LoginSettingsService } from '../login-settings/login-settings.service';
 import { AuditRecorderService } from '../audit-logs/audit-recorder.service';
 import { OidcSessionLogoutService } from './oidc/oidc-session-logout.service';
+import { ReferenceLogoutNotifier } from './oidc/reference-logout-notifier';
 
 type MockSession = {
   destroy: jest.Mock;
@@ -91,6 +92,8 @@ const mockLoginSettings = {
 const mockAuditRecorder = { record: jest.fn() };
 /** d1269: logout の SSO セッション破棄（adapter/provider はサービス側の責務なのでここでは呼び出しだけ見る）。 */
 const mockOidcSessionLogout = { endSession: jest.fn() };
+/** d1282: logout で reference の自前入場券（sp_access_token）を失効させる通知。 */
+const mockReferenceLogoutNotifier = { notify: jest.fn() };
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -118,6 +121,7 @@ describe('AuthController', () => {
         { provide: LoginSettingsService, useValue: mockLoginSettings },
         { provide: AuditRecorderService, useValue: mockAuditRecorder },
         { provide: OidcSessionLogoutService, useValue: mockOidcSessionLogout },
+        { provide: ReferenceLogoutNotifier, useValue: mockReferenceLogoutNotifier },
       ],
     }).compile();
 
@@ -540,6 +544,41 @@ describe('AuthController', () => {
       expect(result).toEqual({ success: true, data: { message: 'ログアウトしました' } });
     });
 
+    // d1354: 上の空 catch は「SSO の失敗だけを握る」ためのもの。握った後も、cookie 破棄・
+    // session 破棄・reference への通知という残りの後始末が全部続くことを固定する
+    // （catch の範囲を広げてこの先まで飲み込むと、ログアウトが中途半端に終わる）。
+    it('SSO 破棄の失敗を握っても、後始末（cookie・session・reference 通知）は全部続くこと（d1354）', async () => {
+      mockOidcSessionLogout.endSession.mockRejectedValueOnce(new Error('adapter exploded'));
+      const req = makeReq();
+      const res = makeRes();
+
+      await controller.logout(req as never, res as never);
+
+      expect(res.clearCookie).toHaveBeenCalledTimes(2);
+      expect(req.logout).toHaveBeenCalledTimes(1);
+      expect(req.session.destroy).toHaveBeenCalledTimes(1);
+      expect(mockReferenceLogoutNotifier.notify).toHaveBeenCalledWith('acc-1');
+    });
+
+    // d1354: cookie の属性はリクエストの scheme に合わせる。https で secure を落とすと
+    // ブラウザによっては消えず、http で secure を付けると削除ヘッダ自体が弾かれる。
+    it.each([
+      [true, true],
+      [false, false],
+    ])(
+      'req.secure=%s の時、削除する cookie の secure は %s になること（d1354）',
+      async (secure, expected) => {
+        const req = makeReq({ secure } as never);
+        const res = makeRes();
+
+        await controller.logout(req as never, res as never);
+
+        for (const [, options] of res.clearCookie.mock.calls) {
+          expect(options.secure).toBe(expected);
+        }
+      },
+    );
+
     it('actionType=logout で auditRecorder.record を呼ぶこと（H5 明示記録・session 破棄成功後）', async () => {
       const req = makeReq();
       await controller.logout(req as never, makeRes() as never);
@@ -571,6 +610,33 @@ describe('AuthController', () => {
       await expect(controller.logout(req as never, makeRes() as never)).rejects.toThrow(
         'destroy failed',
       );
+    });
+
+    // d1282: reference の自前入場券（sp_access_token・最長 1 日）は Rete の session と別系統で残る。
+    // ログアウトで sub（= reference の User.oidcSub）単位の失効通知を送らないと、直後に reference を
+    // 開いた時だけ古い入場券で素通りできる。
+    it('reference の入場券失効を sub（account id）で通知すること（d1282）', async () => {
+      const req = makeReq();
+      await controller.logout(req as never, makeRes() as never);
+
+      expect(mockReferenceLogoutNotifier.notify).toHaveBeenCalledWith('acc-1');
+    });
+
+    // 応答前に await する: fire-and-forget にすると、ログアウト応答が返った直後に reference を
+    // 開いた瞬間だけ失効が済んでおらず素通りできる競合が残る（d1282 の要求そのもの）。
+    it('通知の完了を待ってから応答すること（fire-and-forget にしない・d1282）', async () => {
+      const order: string[] = [];
+      mockReferenceLogoutNotifier.notify.mockImplementationOnce(async () => {
+        order.push('notify-start');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        order.push('notify-end');
+      });
+      const req = makeReq();
+      const result = await controller.logout(req as never, makeRes() as never);
+      order.push('responded');
+
+      expect(order).toEqual(['notify-start', 'notify-end', 'responded']);
+      expect(result).toEqual({ success: true, data: { message: 'ログアウトしました' } });
     });
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { extractErrorMessage } from '@/lib/error-utils';
 import {
   fetchFileTree,
   fetchFolderContent,
@@ -8,6 +9,30 @@ import {
   moveFolder as apiMoveFolder,
 } from '../lib/api';
 import type { FolderContent, TreeNode } from '../lib/types';
+
+/** ツリー取得が失敗し、サーバーの理由も取れなかった時の文言（d1415）。 */
+const TREE_ERROR_FALLBACK = 'リポジトリを読み込めませんでした（通信に失敗しました）';
+/** フォルダ内容の取得が失敗し、サーバーの理由も取れなかった時の文言（d1415）。 */
+const FOLDER_ERROR_FALLBACK = '一覧を読み込めませんでした（通信に失敗しました）';
+
+/**
+ * 失敗の理由を「利用者に読める日本語」に整える（d1415）。
+ *
+ * backend の未処理例外は `An unexpected error occurred` のような英語の定型文を返すため、
+ * そのまま出すと画面が英語になる（独立確認で実測）。よって:
+ *   - 時間切れ（axios の ECONNABORTED / ETIMEDOUT）は「時間切れ」と明示する（通信断と区別する）
+ *   - サーバーの文言は日本語を含む時だけ採用する（英語の定型文・内部コードは出さない）
+ *   - どちらでもなければ、呼び出し側の日本語の既定文言へ倒す
+ */
+function describeLoadFailure(error: unknown, fallback: string): string {
+  const code = (error as { code?: unknown })?.code;
+  if (code === 'ECONNABORTED' || code === 'ETIMEDOUT') {
+    return `${fallback.replace('（通信に失敗しました）', '')}（応答がありませんでした・時間切れ）`;
+  }
+  const message = extractErrorMessage(error, fallback);
+  // 日本語（ひらがな・カタカナ・漢字）を含む文言だけを画面に出す。
+  return /[\u3040-\u30ff\u4e00-\u9fff]/.test(message) ? message : fallback;
+}
 
 export interface UseFileBrowserResult {
   /** 現在表示中の器（channel）。null = 器の復元待ちで未確定（ツリー未取得・treeLoading のまま）。 */
@@ -21,11 +46,23 @@ export interface UseFileBrowserResult {
   treeErrorStatus: number | null;
   folderLoading: boolean;
   folderError: boolean;
+  /**
+   * ツリー取得に失敗した理由（d1415）。回転の印のまま止めず、何が起きたかを画面に出すための文言。
+   * 正常時・読み込み中は空文字。
+   */
+  treeErrorReason: string;
+  /** フォルダ内容（一覧）の取得に失敗した理由（d1415）。正常時・読み込み中は空文字。 */
+  folderErrorReason: string;
   /** D&D 移動の有効/無効（FB-2b 移動 API 配線済 → false）。 */
   dndDisabled: boolean;
   selectFolder: (fid: string) => void;
   /** 現在フォルダを再取得する（アップロード後の一覧反映に使う）。 */
   refreshFolder: () => void;
+  /**
+   * ツリーを取り直す（d1415）。失敗の表示から「再試行」で呼ぶ。
+   * 読み込み中の表示と失敗の解除を行うため、静かな再取得（reloadAll）とは別の口にする。
+   */
+  refreshTree: () => void;
   /**
    * フォルダを別フォルダ配下（null=ルート直下）へ移動して永続化し、ツリー + 現在フォルダを再取得する。
    * 失敗時は呼び出し側（shell）で握って toast 表示するため例外を再送出する。
@@ -64,6 +101,9 @@ export function useFileBrowser(
   const [treeErrorStatus, setTreeErrorStatus] = useState<number | null>(null);
   const [folderLoading, setFolderLoading] = useState(false);
   const [folderError, setFolderError] = useState(false);
+  // d1415: 失敗の理由（何が起きたか）を捨てずに画面へ渡す。空文字＝正常・読み込み中。
+  const [treeErrorReason, setTreeErrorReason] = useState('');
+  const [folderErrorReason, setFolderErrorReason] = useState('');
 
   // 初回選択の deep link 先（/files?folderId=・HM-1-4）。loadTree の useCallback 依存を安定に保つため
   // ref で保持し、初回ツリー取得時だけ参照する（後続の再描画で再適用させない）。
@@ -85,14 +125,17 @@ export function useFileBrowser(
     const reqId = ++reqIdRef.current;
     setFolderLoading(true);
     setFolderError(false);
+    setFolderErrorReason('');
     try {
       const content = await fetchFolderContent(fid);
       if (!mountedRef.current || reqId !== reqIdRef.current) return;
       setCurrentFolder(content);
-    } catch {
+    } catch (e) {
       if (!mountedRef.current || reqId !== reqIdRef.current) return;
       setCurrentFolder(null);
       setFolderError(true);
+      // d1415: 失敗の理由を残す（時間切れ・接続断・サーバーエラーを同じ「失敗」で潰さない）。
+      setFolderErrorReason(describeLoadFailure(e, FOLDER_ERROR_FALLBACK));
     } finally {
       if (mountedRef.current && reqId === reqIdRef.current) setFolderLoading(false);
     }
@@ -120,6 +163,7 @@ export function useFileBrowser(
         setTreeLoading(true);
         setTreeError(false);
         setTreeErrorStatus(null);
+        setTreeErrorReason('');
       }
       try {
         const tree = await fetchFileTree(spaceId);
@@ -137,6 +181,7 @@ export function useFileBrowser(
         if (showLoading) {
           setCurrentTree([]);
           setTreeError(true);
+          setTreeErrorReason(describeLoadFailure(e, TREE_ERROR_FALLBACK));
           // axios エラーの HTTP status を保持する（非可視/削除済み space の 404 判定用・fil-0138）。
           const status = (e as { response?: { status?: number } })?.response?.status;
           setTreeErrorStatus(typeof status === 'number' ? status : null);
@@ -189,6 +234,15 @@ export function useFileBrowser(
   }, [currentFolderId, loadFolder]);
 
   /**
+   * ツリーのやり直し（d1415）。`loadTree(true, true)` で読み込み中の表示に戻し、失敗を解除して
+   * 先頭フォルダを選び直す。reloadAll の静かな再取得（showLoading=false）では treeError が
+   * 残ったままになり、再試行しても失敗表示から抜けられなかった（独立確認で実測）。
+   */
+  const refreshTree = useCallback(() => {
+    void loadTree(true, true);
+  }, [loadTree]);
+
+  /**
    * フォルダ移動を永続化して整合させる。ツリー構造が変わるためツリーを静かに再取得し、
    * 現在フォルダ一覧も更新する（移動した子フォルダが一覧から消える/移動先に現れるため）。
    * 失敗時は shell 側で toast 表示するため例外を握らず再送出する。
@@ -235,11 +289,14 @@ export function useFileBrowser(
     treeLoading,
     treeError,
     treeErrorStatus,
+    treeErrorReason,
     folderLoading,
     folderError,
+    folderErrorReason,
     dndDisabled: false,
     selectFolder,
     refreshFolder,
+    refreshTree,
     moveFolderTo,
     moveFileTo,
     reloadAll,

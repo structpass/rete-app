@@ -596,7 +596,7 @@ model Organization {
   // 配下プロジェクト。組織削除で Cascade（配下ごと消える / 通常は archivedAt ソフト削除）。
   projects Project[]
 
-  @@index([sortOrder])
+  @@unique([sortOrder], map: "organizations_sort_order_unique")
   @@map("organizations")
 }
 
@@ -616,7 +616,7 @@ model Project {
   // 配下チャネル（Space kind=CHANNEL）。プロジェクト削除で Cascade。
   channels     Space[]
 
-  @@index([organizationId, sortOrder])
+  @@unique([organizationId, sortOrder], map: "projects_organization_sort_order_unique")
   @@map("projects")
 }
 
@@ -658,6 +658,9 @@ model Space {
 
   // プロジェクト配下チャネル一覧（projectId 絞り → sortOrder）。projectId null（group/personal）は本 index 非該当。
   @@index([projectId, sortOrder])
+  // kind だけで引く一覧・採番（グループ一覧 / kind=CHANNEL の件数）が全件走査にならないようにする（d1357）。
+  // 実測: 1714 行で Seq Scan・Rows Removed by Filter 1711（索引が無かった）。
+  @@index([kind, sortOrder])
   // 個人スペースの逆引き（owner==self の自分メモ/DM 解決）。
   @@index([ownerId])
   // 1:1 の相手側からの逆引き（peerAccountId==self の DM 解決）。
@@ -1020,6 +1023,9 @@ model Reaction {
   // X 単独検索は unique index で賄えるため、@@index([X]) は write overhead のみ増やしていた。
   // authorId は上の unique の先頭ではないため、Account の削除時（onDelete: Restrict）に
   // reactions を全件走査する。FK 列の先頭索引を併設する（§13.4・d1262）。
+  // 追加は非 CONCURRENTLY（通常の CREATE INDEX）で行う: §13.1 の「数万行以内」に収まり
+  // （実測 2026-11-18 で 71 行）、Prisma は migration を 1 トランザクションで実行するため
+  // CONCURRENTLY を書けない。超える規模になったら §13.1 の out-of-band 手順へ切り替える（d1357）。
   @@index([authorId])
   @@map("reactions")
 }

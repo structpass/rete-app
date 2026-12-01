@@ -161,7 +161,7 @@ function normalizeTransactionError(error: unknown): unknown {
  * として扱えばよい（待ち時間の目安が要るのが 503 側）。
  */
 export async function runInSerializableTransaction<T>(
-  prisma: PrismaService,
+  prisma: Pick<PrismaService, '$transaction'>,
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
   options: SerializableTransactionOptions = {},
 ): Promise<T> {

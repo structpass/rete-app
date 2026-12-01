@@ -7,10 +7,8 @@ import type { UseTagMasterResult } from '@/hooks/use-tag-master';
 /**
  * お知らせタグマスタの board/faq 2 インスタンスを共有する Context（hom-0074・design-reviewer CRITICAL 反映）。
  *
- * タグ管理オーバーレイ（AnnouncementTagMasterOverlay）と HubView（DashboardView へ渡す tagMaster）が
- * それぞれ独自に useAnnouncementTagMaster(kind) を呼ぶと別インスタンスになり、「タグ管理での変更が
- * 即座にフィルタ・付与フォームへ反映される」という不変条件（tag-master-overlay.tsx:17 のコメント参照）が
- * 壊れる。生成元を本 Context 1 箇所に統一し、両者が同じインスタンスを参照するようにする。
+ * AnnouncementTagMasterOverlay と DashboardView は、同じ Context から用途ごとのタグマスタを読む。
+ * これにより、タグ管理での変更が同じタグマスタを使うフィルタと付与フォームに即座に反映される。
  * announcement-unread-context.tsx と同型パターン（AppShell 配下で mount）。
  *
  * archiveOnly（hom-0084 で includeArchived として導入・hom-0080 で「アーカイブ済のみ表示」の意味へ

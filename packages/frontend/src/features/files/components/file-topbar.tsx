@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, ChevronRight, RotateCcw, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, RotateCcw } from 'lucide-react';
+import { FilterSearchInput } from '@/components/shared/filter-bar';
 import { FavoriteToggle, type FavoriteTarget } from '@/features/shell';
 import { cn } from '@/lib/utils';
 import type { FolderCrumb } from '../lib/types';
@@ -116,25 +117,15 @@ export function FileTopbar({
         </span>
       </div>
       <div className="file-topbar-tools">
-        <div className="file-topbar-search">
-          <Search className="h-3.5 w-3.5" aria-hidden="true" />
-          <input
-            // mdl-0033: 「値あり」表現を Desk 形へ統一＝type=search（入力中はブラウザ標準の×）。
-            // 旧・独自×ボタン（rete-files-0014 の .file-topbar-search-clear）は標準×と二重になるため撤去。
-            type="search"
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            // Esc で入力をクリア（IME 変換確定の Esc は誤クリアしない・Desk 同挙動 / rete-files-0039）。
-            // メイン File タブ（stacked）限定。添付ピッカー流用時（stacked=false）は Esc を素通しして
-            // オーバーレイの「Esc で閉じる」（file-picker-overlay の window keydown）を壊さない。
-            onKeyDown={(e) => {
-              if (stacked && e.key === 'Escape' && !e.nativeEvent.isComposing) onSearchChange('');
-            }}
-            placeholder="ファイルの検索"
-            autoComplete="off"
-            aria-label="ファイルの検索"
-          />
-        </div>
+        <FilterSearchInput
+          className="file-topbar-search"
+          value={search}
+          onChange={onSearchChange}
+          placeholder="ファイルの検索"
+          autoComplete="off"
+          // 添付ピッカーでは親の Escape による閉鎖に任せる。
+          escapeBehavior={stacked ? 'clear' : 'native'}
+        />
         <TagFilterDropdown
           tags={tags}
           active={tagFilterActive ?? EMPTY_TAG_FILTER}

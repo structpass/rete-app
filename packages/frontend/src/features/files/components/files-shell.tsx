@@ -64,11 +64,14 @@ export function FilesShell({
     currentTree,
     treeLoading,
     treeError,
+    treeErrorReason,
     folderLoading,
     folderError,
+    folderErrorReason,
     dndDisabled,
     selectFolder,
     refreshFolder,
+    refreshTree,
     moveFolderTo,
     moveFileTo,
     reloadAll,
@@ -696,7 +699,15 @@ export function FilesShell({
               <span>リポジトリ</span>
             </div>
             {treeError ? (
-              <div className="file-empty">ツリーの読み込みに失敗しました</div>
+              // d1415: 失敗の理由と再試行を出す（何が起きたか分からない「失敗しました」だけにしない）。
+              <div className="file-empty">
+                {treeErrorReason}
+                <span style={{ marginLeft: '0.5rem' }}>
+                  <FormButton variant="secondary" onClick={refreshTree}>
+                    再試行
+                  </FormButton>
+                </span>
+              </div>
             ) : treeLoading ? (
               <div className="file-empty">
                 <Spinner className="h-4 w-4 inline-block" />
@@ -778,7 +789,8 @@ export function FilesShell({
             ) : folderError ? (
               <section className="sp-card file-list-card">
                 <div className="file-empty">
-                  フォルダの読み込みに失敗しました。
+                  {/* d1415: 失敗の理由（時間切れ・接続断・サーバーエラー）を出し、再試行を添える。 */}
+                  {folderErrorReason || '一覧を読み込めませんでした（通信に失敗しました）'}
                   {/* 状態取得失敗の復帰導線は他画面と同じ FormButton secondary へ寄せる（v2-225）。
                       ツールバー帯の .file-tb-btn は Files ツールバー専用で、エラー領域には使わない。
                       FormButton は style を受けないため、文言との間隔は外側の span で従来値 0.5rem を保つ。 */}
@@ -789,7 +801,22 @@ export function FilesShell({
                   </span>
                 </div>
               </section>
-            ) : folderLoading && !currentFolder ? (
+            ) : treeError ? (
+              // d1415: ツリーが取れないと右ペインは空のまま「表示するフォルダがありません」になり、
+              // 左の失敗が右へ伝わらなかった（実測）。右ペインにも理由と再試行を出し、そこからやり直せるようにする。
+              <section className="sp-card file-list-card">
+                <div className="file-empty">
+                  {treeErrorReason}
+                  <span style={{ marginLeft: '0.5rem' }}>
+                    <FormButton variant="secondary" onClick={refreshTree}>
+                      再試行
+                    </FormButton>
+                  </span>
+                </div>
+              </section>
+            ) : (folderLoading || treeLoading) && !currentFolder ? (
+              // d1415: ツリー取得中（初回・再試行の待ち）も「空」と同じ文言を出していたため、
+              // 読み込み中と「本当に空」が見分けられなかった。読み込み中は回転の印にする。
               <section className="sp-card file-list-card">
                 <div className="file-empty">
                   <Spinner className="h-4 w-4 inline-block" />

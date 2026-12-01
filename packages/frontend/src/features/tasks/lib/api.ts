@@ -103,9 +103,10 @@ export interface ParentTaskOption {
 
 /**
  * 機能領域分類の全件取得（select / フィルタ・グルーピング名解決用）。
- * ページング不要の全件取得なので、一覧 CRUD の use-crud-api（meta 前提）ではなく
- * この軽量 fetch を使う。タスクの CRUD 実行（一覧 / 作成 / 更新 / 削除）は
- * use-crud-api に一元化しているため、ここには置かない（経路二重化の回避）。
+ * ページング不要の全件取得なので、一覧（meta 前提）の共通フックではなくこの軽量 fetch を使う。
+ * タスクの一覧・作成・更新は `features/desk/lib/api.ts` の `fetchTasks`・`createTask`・`updateTask` が
+ * 現行の経路で、ここには置かない（経路の二重化を避ける）。削除（DELETE /tasks/:id）は backend に有るが
+ * frontend からの呼出はまだ無い（画面に削除の導線が無い）。
  */
 export async function fetchCategories(
   spaceId: string,

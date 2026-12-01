@@ -12,6 +12,7 @@ import { hash, verify } from '@node-rs/argon2';
 import { Role } from '@rete/shared';
 import { maskEmail } from '../../common/security/mask-email';
 import { validatePassword } from '../../common/security/password-policy';
+import { isPublishedDefaultPassword } from '../../common/security/published-default-credentials';
 import { LoginSettingsService } from '../login-settings/login-settings.service';
 import { LOGIN_LOCKOUT_CONFIG, type LoginLockoutConfig } from './login-lockout.config';
 import { AccountRepository, AccountCredentials } from './repositories/account.repository';
@@ -101,7 +102,22 @@ export class AuthService {
     }
 
     const valid = await verify(account.passwordHash, password);
-    if (!valid) {
+    // d1414（ADR 0098）: 公開リポに平文で載っている既定パスワード（admin の値・デモ共通値の
+    // どちらも）では、管理者（role=ADMIN）に入れない。tanaka のように ADMIN でありながら
+    // デモ共通値を使うアカウントが残ると、公開値のまま管理者に入れる穴になるため role で判定する。
+    // seed は既定値を配らなくなったが、既に既定値で作られた DB（clone 済みの環境・過去の seed）は
+    // そのまま残るため、認証の入口でも塞ぐ。`valid` が真でもここで落とす＝既定値は「正しい
+    // パスワード」にしない。拒否の扱い（失敗カウント・ロック・文言・応答時間）はパスワード不一致と
+    // 同じにする（理由が分かれると、総当たりに当たり判定を与える）。
+    const usesPublishedDefault =
+      valid && account.role === Role.ADMIN && isPublishedDefaultPassword(password);
+    if (usesPublishedDefault) {
+      this.logger.warn(
+        `Login blocked: administrator still uses the published default password (${maskEmail(email)})` +
+          ' — choose a new one with set-password.',
+      );
+    }
+    if (!valid || usesPublishedDefault) {
       // 失敗カウント increment と閾値到達時のロックを単一クエリで原子化（repository 側 / TOCTOU 排除）。
       const { failedLoginAttempts, locked } = await this.accounts.registerFailedAttempt(
         account.id,

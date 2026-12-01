@@ -1,4 +1,5 @@
 import {
+  clearOidcSessionCookies,
   OIDC_SESSION_COOKIE,
   readCookieValue,
   readSignedCookieValue,
@@ -72,6 +73,48 @@ describe('oidc-session-cookie', () => {
       expect(
         readSignedCookieValue(signedHeader('session-5'), OIDC_SESSION_COOKIE, []),
       ).toBeUndefined();
+    });
+  });
+
+  // d1354: cookie の破棄は「属性を provider の発行と揃える」ことが要件。属性が違うとブラウザは
+  // 別 cookie とみなして消さないため、ここが緩むと「ログアウトしたのに SSO が残る」に戻る。
+  describe('clearOidcSessionCookies', () => {
+    const makeRes = () => ({ clearCookie: jest.fn() });
+
+    it('`_session` と `_session.sig` を、provider と同じ属性で消すこと', () => {
+      const res = makeRes();
+      clearOidcSessionCookies(res as never, false);
+
+      expect(res.clearCookie.mock.calls.map((call) => call[0])).toEqual([
+        OIDC_SESSION_COOKIE,
+        `${OIDC_SESSION_COOKIE}.sig`,
+      ]);
+      for (const [, options] of res.clearCookie.mock.calls) {
+        expect(options).toEqual({
+          path: '/',
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: false,
+          maxAge: 0,
+        });
+      }
+    });
+
+    it('secure はそのリクエストの scheme に合わせる（https なら secure 付き・http なら付けない）', () => {
+      const secureRes = makeRes();
+      clearOidcSessionCookies(secureRes as never, true);
+      for (const [, options] of secureRes.clearCookie.mock.calls) expect(options.secure).toBe(true);
+
+      // http で secure 付きの削除ヘッダを送るとブラウザに弾かれ、cookie が残る。
+      const plainRes = makeRes();
+      clearOidcSessionCookies(plainRes as never, false);
+      for (const [, options] of plainRes.clearCookie.mock.calls) expect(options.secure).toBe(false);
+    });
+
+    it('Max-Age=0 で消すこと（値を空にするだけでは cookie が残る）', () => {
+      const res = makeRes();
+      clearOidcSessionCookies(res as never, true);
+      for (const [, options] of res.clearCookie.mock.calls) expect(options.maxAge).toBe(0);
     });
   });
 });

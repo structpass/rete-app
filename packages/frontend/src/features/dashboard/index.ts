@@ -6,9 +6,6 @@ export {
   AnnouncementUnreadProvider,
   useAnnouncementUnread,
 } from './hooks/announcement-unread-context';
-// お知らせタグマスタの board/faq 共有インスタンス（hom-0074）。Provider はシェル（AppShell）が mount し、
-// タグ管理タブ付きオーバーレイ（hom-0074）・HubView（hom-0073 で kind 対応後）が hook で参照する。
-export {
-  AnnouncementTagMasterProvider,
-  useAnnouncementTagMasterContext,
-} from './hooks/announcement-tag-master-context';
+// お知らせタグマスタの board/faq 共有インスタンス（hom-0074）。Provider はシェル（AppShell）が mount する。
+// d1355: useAnnouncementTagMasterContext の再輸出は参照 0 件だった（使う側は './hooks/...' から直接 import）。
+export { AnnouncementTagMasterProvider } from './hooks/announcement-tag-master-context';

@@ -3,6 +3,6 @@
 export { AppShell } from './components/app-shell';
 // ★トグル（HM-1-4）は各タブ（files / desk）が現在コンテキストを★化するために横断利用する。
 export { FavoriteToggle, type FavoriteTarget } from './components/favorite-toggle';
-// 共有お気に入り state（HM-1-4）。一覧の行★・サイドバー・管理オーバーレイが同一 state を共有する。
-// useOptionalFavoritesContext は Provider 外を null で返す版（一覧の行★が単体描画でも壊れないため・v2-505）。
-export { useFavoritesContext, useOptionalFavoritesContext } from './hooks/favorites-context';
+// d1355: useFavoritesContext / useOptionalFavoritesContext の再輸出は参照 0 件だった
+// （使う側は './hooks/favorites-context' から直接 import している）。barrel の公開面を
+// 実際に使われている名前だけに保つ。

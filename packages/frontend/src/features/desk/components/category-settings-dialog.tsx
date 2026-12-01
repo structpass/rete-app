@@ -14,7 +14,7 @@ import {
   reorderCategories,
   type Category,
 } from '@/features/tasks/lib/api';
-import { apiErrorMessage } from '../lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { OverlayDialog } from '@/components/ui/overlay-dialog';
 import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
@@ -107,7 +107,7 @@ export function CategorySettingsDialog({
         );
         onChanged();
       } catch (e) {
-        setActionError(apiErrorMessage(e, '並び替えの保存に失敗しました。'));
+        setActionError(extractErrorMessage(e, '並び替えの保存に失敗しました。'));
         void load(); // 失敗時はサーバー順へ復元。
       }
     },
@@ -167,7 +167,7 @@ export function CategorySettingsDialog({
         onChanged();
         return true;
       } catch (e) {
-        setActionError(apiErrorMessage(e, fallbackError));
+        setActionError(extractErrorMessage(e, fallbackError));
         return false;
       } finally {
         busyRef.current = false;

@@ -8,6 +8,9 @@ out
 storage
 backups
 tmp
+# UI 証跡（スクショ・観測 JSON・検証スクリプト）。実測 152.9MB あり、build に不要（d1356）。
+.ui-evidence
+dev-ui-verify
 .git
 .gitignore
 *.md

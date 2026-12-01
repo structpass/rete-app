@@ -115,7 +115,7 @@ export const UI_THEMES: ModelTheme[] = [
       { type: 'demo', demo: 'state-triptych', caption: 'loading / empty / error の3状態見本' },
       {
         type: 'note',
-        text: 'useCrudApi（use-crud-api.ts:37）は一覧取得失敗も toast.error している（現状実値）。上記「取得失敗=領域内」とは未整合で、本テーマは嘘の正本にしないため「現状実値の注記」として残す。移行・是正は rete-cross-0001 管轄（crud-consistency 本票では list toast を書き換えない）。',
+        text: 'useCrudApi（use-crud-api.ts の fetchAll）は一覧取得失敗も toast.error している（現状実値）。上記「取得失敗=領域内」とは未整合で、本テーマは嘘の正本にしないため「現状実値の注記」として残す。移行・是正は rete-cross-0001 管轄（crud-consistency 本票では list toast を書き換えない）。',
       },
       {
         type: 'note',
@@ -195,9 +195,9 @@ export const UI_THEMES: ModelTheme[] = [
     category: 'ui',
     status: 'active',
     summary:
-      'useCrudApi は単一エンティティ・標準REST一覧CRUD向けの契約部品（本番採用は現状0・demoのみ）。新設の契約適合画面は第一採用。settings 管理系・ホーム通知（useAnnouncements）は対象外。削除確認は useDeleteConfirm + ConfirmDialog destructive。状態は用途分け（Badge / StatusBadge）。',
+      'useCrudApi は単一エンティティ・標準REST一覧CRUD向けの契約部品。本番 features 配下の採用は現状0で、モデルの見本（CrudAnatomyDemo）は名前と骨格を静的に描くだけで実際には呼んでいない。新設の契約適合画面は第一採用。settings 管理系・ホーム通知（useAnnouncements）は対象外。削除確認は useDeleteConfirm + ConfirmDialog destructive。状態は用途分け（Badge / StatusBadge）。',
     sources: [
-      'hooks/use-crud-api.ts:23-102（items/meta/loading + CUD + toast・契約）',
+      'hooks/use-crud-api.ts（items/meta/loading + CUD + toast・契約）',
       'hooks/use-delete-confirm.ts:18-39（削除確認共通化）',
       'components/ui/confirm-dialog.tsx（ConfirmDialog）',
       'components/ui/badge.tsx（Badge＝タスク／汎用）',
@@ -215,7 +215,7 @@ export const UI_THEMES: ModelTheme[] = [
       {
         type: 'list',
         items: [
-          'useCrudApi 契約: 単一エンティティ＋標準REST一覧CRUD向け。本番 features 配下の採用は現状0（demo のみ）。settings admin 系（複合エンティティ・PATCH中心・非ページネーション）は対象外のまま個別 fetch/toast。',
+          'useCrudApi 契約: 単一エンティティ＋標準REST一覧CRUD向け。本番 features 配下の採用は現状0（モデルの見本は静的な表示のみで実呼出なし）。settings admin 系（複合エンティティ・PATCH中心・非ページネーション）は対象外のまま個別 fetch/toast。',
           '第一採用ルール: これから新設する契約適合の一覧CRUDは useCrudApi で組む。既存の専門 hook（useAnnouncements 等）はリライト契機まで据え置き。',
           'ホーム通知: kind・既読・reorder があり useCrudApi 契約外＝useAnnouncements を維持する（本票で寄せない）。',
           '削除確認: useDeleteConfirm が保持する deleteTarget と ConfirmDialog destructive を組み合わせる（window.confirm や確認なし即 DELETE は使わない）。',

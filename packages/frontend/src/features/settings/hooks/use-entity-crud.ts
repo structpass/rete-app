@@ -1,6 +1,6 @@
 'use client';
 
-import { apiErrorMessage } from '@/features/settings/lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
@@ -20,7 +20,7 @@ export interface UseEntityCrudResult<T> {
   creating: boolean;
   updating: boolean;
   /**
-   * 直近の一覧取得の失敗（v2-410）。成功した取得・より新しい取得の開始で消える。
+   * 直近の一覧取得の失敗（v2-410）。成功した取得でだけ消える（再試行中は前回の失敗を残す）。
    * 呼び出し側は領域内の role="alert" へ接続する（正本 ui.ts:109「取得失敗は領域内に残す・
    * toast だけにしない」＝消えたあと 0 件表示と区別できないため）。
    */
@@ -84,7 +84,7 @@ export function useEntityCrud<T extends { id: string }>({
     } catch (err) {
       // 最新世代の失敗だけを残す（古い取得の失敗で、現在の成功や表示を上書きしない・v2-410）。
       if (gen !== loadGenRef.current) return;
-      setError(apiErrorMessage(err, loadErrorMessage));
+      setError(extractErrorMessage(err, loadErrorMessage));
     } finally {
       if (gen === loadGenRef.current) setIsLoading(false);
     }

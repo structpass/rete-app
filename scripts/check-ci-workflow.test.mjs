@@ -306,6 +306,63 @@ test('CI: main の push でも Test ワークフローが走る (d714)', () => {
 });
 
 /**
+ * concurrency の group が「枝ごとの最新」になっていることを固定する（d1355）。
+ *
+ * なぜ必要か: 以前は group に `inputs.checkout_ref || github.sha` を混ぜていたため、同じ枝へ push する
+ * たびに別 group になり、`cancel-in-progress: true` が一度も効かなかった（設定はあるが効いていない）。
+ * 打ち切りたい単位は枝ごとの最新なので、sha を group に戻すとこの検査が赤くなる。
+ *
+ * `github.event_name` は残す（手動実行と push 起因が互いを消さないため）。加えて `github.workflow`
+ * （呼び出し元のワークフロー名）も要る。workflow_call の github context は常に呼び出し元のものなので
+ * （GitHub Docs: "the github context is always associated with the caller workflow"）、これが無いと
+ * deploy.yml（CI/CD）経由の Test と standalone の Test が push 起点で同じ group になり、配備側の
+ * 検査が cancel-in-progress で取り消されうる。
+ */
+test('CI: concurrency の group が枝単位で、cancel-in-progress が効く形になっている (d1355)', () => {
+  const lines = readFileSync(WORKFLOW_PATH, 'utf8')
+    .split('\n')
+    .filter((line) => !/^\s*#/.test(line));
+  const start = lines.findIndex((line) => /^concurrency:\s*$/.test(line));
+  assert.ok(start >= 0, 'test.yml にトップレベルの concurrency がありません');
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => /^\S/.test(line));
+  const block = ['concurrency:', ...(end < 0 ? rest : rest.slice(0, end))].join('\n');
+
+  const group = /^\s*group:\s*(.+)$/m.exec(block)?.[1]?.trim() ?? '';
+  assert.ok(group, 'concurrency.group がありません');
+  // sha を混ぜると commit ごとに別 group になり、取り消しが効かない（d1355 の実測）。
+  assert.doesNotMatch(
+    group,
+    /github\.sha|inputs\.checkout_ref/,
+    'concurrency.group に sha が入っています＝commit ごとに別 group になり cancel-in-progress が効きません' +
+      '（同じ枝へ連続 push しても前の実行が取り消されません）',
+  );
+  assert.match(
+    group,
+    /github\.ref/,
+    'concurrency.group に github.ref がありません＝別の枝の実行まで巻き添えで取り消します',
+  );
+  // 手動実行と push 起因は別 group に保つ（互いを消さない）。
+  assert.match(
+    group,
+    /github\.event_name/,
+    'concurrency.group に github.event_name がありません＝手動実行が push 起因の実行を取り消します',
+  );
+  // 呼び出し元のワークフロー名で分ける（CI/CD 経由の Test と standalone の Test を混ぜない）。
+  assert.match(
+    group,
+    /github\.workflow/,
+    'concurrency.group に github.workflow がありません＝CI/CD 経由の Test と standalone の Test が' +
+      '同じ group になり、配備側の検査が取り消されえます（workflow_call の github context は呼び出し元のもの）',
+  );
+  assert.match(
+    block,
+    /^\s*cancel-in-progress:\s*true\s*$/m,
+    'cancel-in-progress が true ではありません',
+  );
+});
+
+/**
  * 「Build shared」ステップの存在と、生成物依存ステップより前にあることを固定する（rev-arch B4）。
  *
  * なぜ必要か: backend / frontend は `@rete/shared` を pnpm の symlink 先 package.json の

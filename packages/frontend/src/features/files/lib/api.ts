@@ -193,10 +193,21 @@ export function formatExtensions(extensions: string[]): string {
 
 // ===== I/O ラッパ（薄い・変換は上の純関数に委譲）=====
 
+/**
+ * 一覧取得（ツリー / フォルダ内容）の待ち時間の上限（d1415）。
+ *
+ * axios の既定は上限なし＝応答が返らないと要求が永久に残り、画面は回転の印のまま止まる
+ * （実測: 取得を止めた状態で 10 秒待っても回転のまま・理由も再試行も出ない）。
+ * 一覧は画面の骨格なので、遅い時は「失敗」として扱い、理由と再試行を出せる側へ倒す。
+ * 大きめのフォルダでも通常は数百 ms で返るため、8 秒は「待たせすぎ」と「早すぎる失敗」の間で取った。
+ */
+export const LIST_FETCH_TIMEOUT_MS = 8000;
+
 /** フォルダツリー取得（GET /files/tree?spaceId=・器スコープ / ADR 0063）→ フラット TreeNode[]。 */
 export async function fetchFileTree(spaceId: string): Promise<TreeNode[]> {
   const res = await apiClient.get<ApiResponse<FolderTreeResponseDto>>('/files/tree', {
     params: { spaceId },
+    timeout: LIST_FETCH_TIMEOUT_MS,
   });
   return flattenTree(res.data.data);
 }
@@ -205,6 +216,7 @@ export async function fetchFileTree(spaceId: string): Promise<TreeNode[]> {
 export async function fetchFolderContent(folderId: string): Promise<FolderContent> {
   const res = await apiClient.get<ApiResponse<FolderContentResponseDto>>(
     `/files/folders/${folderId}`,
+    { timeout: LIST_FETCH_TIMEOUT_MS },
   );
   return toFolderContent(res.data.data);
 }

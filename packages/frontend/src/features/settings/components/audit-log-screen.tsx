@@ -28,7 +28,7 @@ import { FilterDateRange } from '@/components/shared/date-range-picker';
 import { OP_META, OP_OPTIONS } from '../lib/audit-log-display';
 import { downloadAuditLogsCsv, fetchAuditLogs } from '../lib/audit-logs-api';
 import { fetchTenantSystems } from '../lib/api';
-import { apiErrorMessage } from '../lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 import { useFileDownload } from '@/hooks/use-file-download';
 import { useMountedFetch } from '@/hooks/use-mounted-fetch';
 import { highlightMatches } from '@/lib/highlight';
@@ -403,7 +403,7 @@ export function AuditLogScreen() {
           to,
         }),
       'audit-logs.csv',
-      { onError: (err) => toast.error(apiErrorMessage(err, 'CSV 出力に失敗しました')) },
+      { onError: (err) => toast.error(extractErrorMessage(err, 'CSV 出力に失敗しました')) },
     );
     if (ok) setCsvOpen(false);
   }

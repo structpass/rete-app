@@ -131,6 +131,9 @@ export const OIDC_REFERENCE_RP: OidcRpDefinition = {
   redirectUrisEnvKey: 'OIDC_REFERENCE_REDIRECT_URIS',
   defaultClientId: 'struct-pass-reference',
   ticketRef: 'cmn-0230・cmn-0249',
+  // d1282: reference の自前ログアウトから Rete の end_session を使い、ログイン画面へ戻すための戻り先
+  // （gmis と同型）。未設定なら従来どおり戻り先を登録しない（provider の完了画面で終わる）。
+  postLogoutRedirectUrisEnvKey: 'OIDC_REFERENCE_POST_LOGOUT_REDIRECT_URIS',
 };
 
 /**
@@ -295,6 +298,98 @@ export function validateOidcRpInProduction(rp: OidcRpDefinition): string[] {
 /** OIDC_RP_DEFINITIONS の全 RP を本番起動検査に掛ける（表が SSOT・d1213）。 */
 export function validateOidcRpSecretsInProduction(): string[] {
   return OIDC_RP_DEFINITIONS.flatMap((rp) => validateOidcRpInProduction(rp));
+}
+
+/** reference 連携の API ベース URL の既定値（backend の Repository 層と同じ値・d1350）。 */
+const DEFAULT_REFERENCE_INTEGRATION_API_BASE = 'http://localhost:3001/api/v1';
+
+/** 宛先の scheme として受け付けるもの（fetch が扱える http/https だけ）。 */
+const INTEGRATION_ALLOWED_SCHEMES = ['http:', 'https:'];
+
+/** 宛先が自分のコンテナ（localhost / ループバック）を指しているか。 */
+function isLoopbackBaseUrl(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    // URL として読めない値は「宛先として使えない」側に倒す（呼び出し側が起動を止める）。
+    return true;
+  }
+  const hostname = url.hostname
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase()
+    .replace(/\.$/, '');
+  // IPv4-mapped IPv6（`[::ffff:127.0.0.1]`）は、URL の正規化で `::ffff:7f00:1` の形になる。
+  // どちらの書き方でもループバックへ到達するため、IPv4 の 127.0.0.0/8 へ戻してから見る。
+  const mapped = /^::ffff:(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(hostname);
+  const effective = mapped
+    ? (mapped[1] ??
+      `${Number.parseInt(mapped[2], 16) >> 8}.${Number.parseInt(mapped[2], 16) & 0xff}.${Number.parseInt(mapped[3], 16) >> 8}.${Number.parseInt(mapped[3], 16) & 0xff}`)
+    : hostname;
+  return (
+    effective === 'localhost' ||
+    /^127\./.test(effective) ||
+    effective === '::1' ||
+    effective === '::' ||
+    effective === '0.0.0.0'
+  );
+}
+
+/** 宛先の scheme が http/https か（`ftp:` や `file:`、scheme 無しの `host:port` を弾く）。 */
+function isAllowedIntegrationScheme(raw: string): boolean {
+  // `http:///api/v1`（authority が空）や `localhost:3001/api/v1`（scheme="localhost:"）は
+  // `new URL()` が通してしまうため、`//` の直後にホストが続く形まで見る。
+  if (!/^https?:\/\/[^/?#\s]/i.test(raw)) return false;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  return INTEGRATION_ALLOWED_SCHEMES.includes(url.protocol) && url.hostname !== '';
+}
+
+/**
+ * reference 連携（入場券失効通知・object-types proxy）の宛先の本番検査（d1350）。
+ *
+ * 何を見るか: `INTEGRATION_SERVICE_TOKEN` を設定した本番で、`REFERENCE_INTEGRATION_API_URL` が
+ * **未設定・http(s) 以外・ループバック宛**なら起動を止める。
+ *
+ * なぜ止めるか: 宛先の既定は `http://localhost:3001/api/v1`。本番コンテナの中の 3001 は Rete 自身で、
+ * 通知は 404 を握り潰し（notifier は止めない側に倒す）、入場券失効も object-types proxy も一度も
+ * 本物の reference へ届かない。ログには「HTTP 404 で縮退」としか出ないため、設定漏れが
+ * 静かに残る（実測 d1350）。`ftp:` や `file:`、scheme 無しの値も fetch が必ず失敗するため同じ扱いにする
+ * （既存の redirect URI 検査と同じく scheme まで見る）。
+ * 未設定の本番は連携を使わないので従来どおり起動できる（token 未設定時）。
+ *
+ * @returns 起動を止めるべき理由（空配列 = OK）
+ */
+export function validateReferenceIntegrationInProduction(): string[] {
+  if (process.env.NODE_ENV !== 'production') return [];
+  const token = process.env.INTEGRATION_SERVICE_TOKEN;
+  // token 未設定は連携しない（Repository も notifier も縮退する）ので、宛先を要求しない。
+  if (!token) return [];
+  const raw = process.env.REFERENCE_INTEGRATION_API_URL;
+  if (!raw) {
+    return [
+      `REFERENCE_INTEGRATION_API_URL が未設定です（既定の ${DEFAULT_REFERENCE_INTEGRATION_API_BASE} は` +
+        'コンテナ自身を指すため、reference へ届きません）。INTEGRATION_SERVICE_TOKEN を使うなら' +
+        '共有 network 上の reference backend（例: http://reference-backend:3001/api/v1）を設定してください（d1350）。',
+    ];
+  }
+  if (!isAllowedIntegrationScheme(raw)) {
+    return [
+      `REFERENCE_INTEGRATION_API_URL の値 "${raw}" は http(s) の URL ではありません` +
+        '（fetch できない値では通知も種別取得も失敗します・d1350）。',
+    ];
+  }
+  if (isLoopbackBaseUrl(raw)) {
+    return [
+      `REFERENCE_INTEGRATION_API_URL の値 "${raw}" は localhost 宛のため本番では使用できません` +
+        '（コンテナ自身を叩き、reference へ届きません・d1350）。',
+    ];
+  }
+  return [];
 }
 
 /**

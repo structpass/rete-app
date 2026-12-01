@@ -8,6 +8,8 @@ import { AccountRepository } from './repositories/account.repository';
 import { InteractionController } from './oidc/interaction.controller';
 import { OidcPurgeService } from './oidc/oidc-purge.service';
 import { OidcSessionLogoutService } from './oidc/oidc-session-logout.service';
+import { OidcAppSessionLogoutService } from './oidc/oidc-app-session-logout.service';
+import { ReferenceLogoutNotifier } from './oidc/reference-logout-notifier';
 import { LOGIN_LOCKOUT_CONFIG, resolveLoginLockoutConfig } from './login-lockout.config';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { MfaModule } from '../mfa';
@@ -33,6 +35,13 @@ import { LoginSettingsModule } from '../login-settings';
     OidcPurgeService,
     // d1269: logout で oidc-provider の SSO セッションも終わらせる（署名検証つき）。
     OidcSessionLogoutService,
+    // d1282: RP 起点の SSO ログアウト（end_session）で、Rete 自身のアプリセッションも破棄する
+    // （SSO だけ終わってアプリセッションが残ると、ログアウト後に Rete へ素通りで入れてしまう）。
+    OidcAppSessionLogoutService,
+    // d1282: logout で reference の自前入場券（sp_access_token）も失効させる通知。
+    // ReferenceIntegrationModule を import すると循環の恐れがあるため、auth 配下の provider として持つ
+    // （通信は notifier 内に閉じる＝Repository 分離は保つ）。
+    ReferenceLogoutNotifier,
     // H6: ログイン試行ロックアウトの閾値（env 上書き可・既定 5 回 / 15 分）。
     { provide: LOGIN_LOCKOUT_CONFIG, useFactory: () => resolveLoginLockoutConfig() },
   ],

@@ -41,22 +41,17 @@ export function runPnpmAudit(env = process.env) {
   return fallback;
 }
 
-function isEmptyInventory(value) {
-  return !Array.isArray(value) && Object.keys(value).length === 0;
-}
-
 export function evaluateAudit(audit, exceptions, today = new Date().toISOString().slice(0, 10)) {
   const invalid = () => new Error('Dependency audit returned no valid advisory inventory');
   if (!audit || audit.error || !audit.metadata?.vulnerabilities) throw invalid();
-  // Object.keys を使う。`!audit.advisories` は空の所見（{}）を「所見なし」と取り違え、
-  // 集計に件数があるのに素通りさせる。
   if (Array.isArray(audit.advisories)) throw new Error('Invalid advisory inventory');
-  if (
-    typeof audit.advisories !== 'object' ||
-    audit.advisories === null ||
-    isEmptyInventory(audit.advisories)
-  )
-    throw invalid();
+  if (typeof audit.advisories !== 'object' || audit.advisories === null) throw invalid();
+  // npm の正常なゼロ件応答は空オブジェクトを返す。対象を調べた件数がある場合だけ採用し、
+  // 重大度別の集計も下で全項目照合する。
+  if (Object.keys(audit.advisories).length === 0) {
+    const total = audit.metadata.totalDependencies;
+    if (!Number.isSafeInteger(total) || total <= 0) throw invalid();
+  }
   if (!Array.isArray(exceptions)) throw invalid();
   const failures = [];
   const accepted = [];
@@ -127,7 +122,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const exceptions = JSON.parse(
       readFileSync(join(root, 'scripts/security-audit-exceptions.json'), 'utf8'),
     );
-    const report = evaluateAudit(JSON.parse(result.stdout), exceptions);
+    const audit = JSON.parse(result.stdout);
+    if (result.status !== 0 && Object.keys(audit.advisories).length === 0)
+      throw new Error('Dependency audit could not complete');
+    const report = evaluateAudit(audit, exceptions);
     // 固定版で走れたかを残す。落ちた時だけ実行時 pnpm に落ちていることが分かるようにする。
     report.runner = result.runner;
     console.log(JSON.stringify(report, null, 2));

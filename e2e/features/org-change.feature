@@ -14,7 +14,9 @@
 #     membership の add/remove・一覧・403 の検証はすべて PROJECT スコープで行う。
 #   - ロック対象は e2e セッション事前生成の元4ユーザー（admin/member/whUser/newcomer）外である
 #     seed ユーザー tanaka（tanaka@struct-pass.example・seed.ts 固定 UUID・システム ADMIN・
-#     既定デモパスワード）を使用。既存テストのセッションを壊さない。前回実行がロック後に
+#     管理者パスワード＝E2E_TANAKA_PASSWORD。未設定なら E2E_ADMIN_PASSWORD と同じ値）を使用。
+#     ADMIN にはデモ共通値（公開既定値）を配らないため、既定のパスワードでは入れない（ADR 0098）。
+#     既存テストのセッションを壊さない。前回実行がロック後に
 #     中断していても、シナリオ冒頭で admin が復元してから専用セッションを確立する。
 #   - ログイン throttle（/api/v1/auth/login = 5req/60s・IP 共有）を消費する経路は
 #     「tanaka のセッション確立（事前生成キャッシュ再利用時は 0・fallback 時 1）」と
@@ -53,7 +55,7 @@ Feature: P4 組織変更 運用イベント（org-change）
     # 事前復元: 前回実行がロック後にクラッシュしていても自己修復する（冪等・seed 非破壊担保）
     When PATCH "/api/v1/members/00000000-0000-4000-a000-000000000006" を body "{\"isActive\":true}" で叩く
     Then ステータスコード 200 が返る
-    Given seed ユーザー "tanaka@struct-pass.example"（パスワード "ReteDemo1234!"）としてログインし、セッションと自分の id を "tanaka" に保存する
+    Given seed ユーザー "tanaka@struct-pass.example"（パスワード "{{adminPassword}}"）としてログインし、セッションと自分の id を "tanaka" に保存する
     # ロック前: 認証エンドポイントが通る
     When GET "/api/v1/accounts" を叩く
     Then ステータスコード 200 が返る
@@ -65,7 +67,7 @@ Feature: P4 組織変更 運用イベント（org-change）
     When 保存セッション "tanaka" で GET "/api/v1/accounts" を叩く
     Then ステータスコード 401 が返る
     # 再ログインも拒否（401=ロック・429=throttle 窓。いずれもログイン不成立）
-    When メール "tanaka@struct-pass.example"・パスワード "ReteDemo1234!" でログインを試みる
+    When メール "tanaka@struct-pass.example"・パスワード "{{adminPassword}}" でログインを試みる
     Then ステータスコード 401 または 429 が返る
     # 復元
     When PATCH "/api/v1/members/00000000-0000-4000-a000-000000000006" を body "{\"isActive\":true}" で叩く

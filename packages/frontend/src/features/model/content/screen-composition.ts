@@ -247,7 +247,7 @@ export const SCREEN_COMPOSITION_THEMES: ModelTheme[] = [
     summary: 'トースト / メニュー / サジェスト等、状態を持たず短命に出して消える表示の型。',
     sources: [
       'features: toast-provider.tsx（react-hot-toast Toaster・自動消滅）',
-      'features: desk-sidebar-row-menu.tsx（コンテキストメニュー）/ mention-suggestion.tsx（入力サジェスト）/ tag-filter-dropdown.tsx（ドロップダウン）/ reaction-picker.tsx（リアクションピッカー）',
+      'features: desk-sidebar.tsx の .sidebar-row-menu（コンテキストメニュー）/ mention-suggestion.tsx（入力サジェスト）/ tag-filter-dropdown.tsx（ドロップダウン）/ reaction-picker.tsx（リアクションピッカー）',
     ],
     purpose:
       '短命表示（保存しない・閉じたら消える）の出し方と閉じ経路を整理し、永続画面と区別する。',

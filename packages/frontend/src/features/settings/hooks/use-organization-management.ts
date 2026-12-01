@@ -1,7 +1,7 @@
 'use client';
 import { useSession } from '@/features/auth';
 import { useEntityCrud } from '@/features/settings/hooks/use-entity-crud';
-import { apiErrorMessage } from '@/features/settings/lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 import {
   adminUpdateOrganization,
   adminUpdateProject,
@@ -97,7 +97,7 @@ export function useOrganizationManagement() {
       // 取得失敗時は旧一覧を残さない（世代一致＝現在の選択に対する応答の失敗のみクリア・instruction-board-backlog-0022）
       setProjects([]);
       // 失敗は領域内にも残す（toast だけにしない・正本 ui.ts:109。v2-410）。
-      const message = apiErrorMessage(err, 'プロジェクトの取得に失敗しました');
+      const message = extractErrorMessage(err, 'プロジェクトの取得に失敗しました');
       setProjectsError(message);
       toast.error(message);
     } finally {
@@ -139,7 +139,7 @@ export function useOrganizationManagement() {
       // 取得失敗時は旧一覧を残さない（世代一致＝現在の選択に対する応答の失敗のみクリア・instruction-board-backlog-0022）
       setChannels([]);
       // 失敗は領域内にも残す（toast だけにしない・正本 ui.ts:109。v2-410）。
-      const message = apiErrorMessage(err, 'チャネルの取得に失敗しました');
+      const message = extractErrorMessage(err, 'チャネルの取得に失敗しました');
       setChannelsError(message);
       toast.error(message);
     } finally {
@@ -296,7 +296,7 @@ export function useOrganizationManagement() {
             setChannelsBusy(busy);
           }
         },
-        onError: (err) => toast.error(apiErrorMessage(err, '保存に失敗しました')),
+        onError: (err) => toast.error(extractErrorMessage(err, '保存に失敗しました')),
       },
     );
   }
@@ -308,7 +308,7 @@ export function useOrganizationManagement() {
       orgCrud.reload();
       toast.success(`「${org.name}」を復元しました`);
     } catch (err) {
-      toast.error(apiErrorMessage(err, '復元に失敗しました'));
+      toast.error(extractErrorMessage(err, '復元に失敗しました'));
     }
   }
 
@@ -318,7 +318,7 @@ export function useOrganizationManagement() {
       toast.success(`「${proj.name}」を復元しました`);
       await loadProjects();
     } catch (err) {
-      toast.error(apiErrorMessage(err, '復元に失敗しました'));
+      toast.error(extractErrorMessage(err, '復元に失敗しました'));
     }
   }
 
@@ -328,7 +328,7 @@ export function useOrganizationManagement() {
       toast.success(`「${ch.name}」を復元しました`);
       await loadChannels();
     } catch (err) {
-      toast.error(apiErrorMessage(err, '復元に失敗しました'));
+      toast.error(extractErrorMessage(err, '復元に失敗しました'));
     }
   }
 
@@ -362,7 +362,7 @@ export function useOrganizationManagement() {
         }
         return true;
       } catch (err) {
-        toast.error(apiErrorMessage(err, '削除に失敗しました'));
+        toast.error(extractErrorMessage(err, '削除に失敗しました'));
         return false;
       }
     },

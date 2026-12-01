@@ -173,11 +173,14 @@ const baseBrowser: UseFileBrowserResult = {
   treeLoading: false,
   treeError: false,
   treeErrorStatus: null,
+  treeErrorReason: '',
   folderLoading: false,
   folderError: false,
+  folderErrorReason: '',
   dndDisabled: true,
   selectFolder: vi.fn(),
   refreshFolder: vi.fn(),
+  refreshTree: vi.fn(),
   moveFolderTo: vi.fn(),
   moveFileTo: vi.fn(),
   reloadAll: vi.fn(),
@@ -292,6 +295,97 @@ describe('FilesShell — 右ペイン drop zone の folder 引数（fil-0126）'
     } finally {
       mockSearchActiveRef.current = false;
     }
+  });
+});
+
+// d1415: 一覧の取得に失敗した時、回転の印のまま止めず「理由 + 再試行」を出す。
+// 実測（変更前）: 無応答では回転のまま・理由も再試行も無し／ツリー失敗時は右ペインが
+// 「表示するフォルダがありません」になり、失敗が右へ伝わらなかった。
+describe('FilesShell — 一覧取得の失敗表示（d1415）', () => {
+  const overlays: UseFileOverlaysResult = {
+    overlay: null,
+    shareTarget: 'chat',
+    assignTargets: [],
+    editTarget: null,
+    openSend: vi.fn(),
+    openSettings: vi.fn(),
+    openTagMaster: vi.fn(),
+    openTagAssign: vi.fn(),
+    openEdit: vi.fn(),
+    close: vi.fn(),
+  };
+
+  it('フォルダ内容の取得に失敗したら、その理由を出し再試行を押せる', () => {
+    const browser: UseFileBrowserResult = {
+      ...baseBrowser,
+      currentFolderId: 'f1',
+      folderError: true,
+      folderErrorReason: '一覧を読み込めませんでした（時間切れ）',
+    };
+    render(<FilesShell browser={browser} overlays={overlays} />);
+
+    expect(screen.getByText('一覧を読み込めませんでした（時間切れ）')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '再試行' }));
+    expect(browser.refreshFolder).toHaveBeenCalledTimes(1);
+  });
+
+  it('理由が空でも「失敗しました」だけで終わらせない（何が起きたかの文言を必ず出す）', () => {
+    const browser: UseFileBrowserResult = {
+      ...baseBrowser,
+      currentFolderId: 'f1',
+      folderError: true,
+      folderErrorReason: '',
+    };
+    render(<FilesShell browser={browser} overlays={overlays} />);
+
+    expect(
+      screen.getByText('一覧を読み込めませんでした（通信に失敗しました）'),
+    ).toBeInTheDocument();
+  });
+
+  it('読み込み中は回転の印を出し、「表示するフォルダがありません」と見分ける（d1415）', () => {
+    const browser: UseFileBrowserResult = {
+      ...baseBrowser,
+      treeLoading: true,
+    };
+    render(<FilesShell browser={browser} overlays={overlays} />);
+
+    expect(screen.queryByText('表示するフォルダがありません')).toBeNull();
+  });
+
+  it('ツリー取得に失敗したら左ペインにも再試行を出す（理由だけ出して手詰まりにしない）', () => {
+    const browser: UseFileBrowserResult = {
+      ...baseBrowser,
+      treeError: true,
+      treeErrorReason: 'リポジトリを読み込めませんでした（応答がありませんでした・時間切れ）',
+    };
+    render(<FilesShell browser={browser} overlays={overlays} />);
+
+    // 左（ツリー）と右（一覧）の 2 か所に再試行がある。どちらも同じ口を呼ぶ。
+    const retries = screen.getAllByRole('button', { name: '再試行' });
+    expect(retries).toHaveLength(2);
+    fireEvent.click(retries[0]);
+    expect(browser.refreshTree).toHaveBeenCalledTimes(1);
+  });
+
+  it('ツリー取得に失敗したら、右ペインにも理由と再試行を出す（空の「表示するフォルダがありません」にしない）', () => {
+    const browser: UseFileBrowserResult = {
+      ...baseBrowser,
+      treeError: true,
+      treeErrorReason: 'リポジトリを読み込めませんでした（接続が切れました）',
+    };
+    render(<FilesShell browser={browser} overlays={overlays} />);
+
+    // 左ペイン（ツリー）と右ペイン（一覧）の両方に理由が出る。
+    expect(
+      screen.getAllByText('リポジトリを読み込めませんでした（接続が切れました）'),
+    ).toHaveLength(2);
+    expect(screen.queryByText('表示するフォルダがありません')).toBeNull();
+    // d1415: 再試行は「読み込み中の表示に戻す」口（refreshTree）を呼ぶ。
+    // 静かな再取得（reloadAll）では失敗表示が残り、押しても復帰しなかった（独立確認で実測）。
+    fireEvent.click(screen.getAllByRole('button', { name: '再試行' })[0]);
+    expect(browser.refreshTree).toHaveBeenCalledTimes(1);
+    expect(browser.reloadAll).not.toHaveBeenCalled();
   });
 });
 

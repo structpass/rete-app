@@ -94,6 +94,16 @@ async function startApi(storage) {
   }
 }
 
+/** 使い捨て環境の管理者パスワード（ADR 0098: 公開既定値は使えない）。 */
+function requireAdminPassword() {
+  const value = process.env.INVITE_TEST_ADMIN_PASSWORD;
+  if (!value)
+    throw new Error(
+      'INVITE_TEST_ADMIN_PASSWORD に、この環境の seed で決めた管理者パスワードを入れてください',
+    );
+  return value;
+}
+
 function client() {
   let cookie = '';
   return async (path, method = 'GET', body) => {
@@ -134,7 +144,8 @@ test('invitation email can be accepted exactly once and creates the intended acc
       (
         await admin('/auth/login', 'POST', {
           email: 'admin@rete.local',
-          password: 'ReteAdmin1234!',
+          // d1414（ADR 0098）: 管理者の既定パスワードは使えない。この環境の seed で決めた値を渡す。
+          password: requireAdminPassword(),
         })
       ).status,
       200,

@@ -10,6 +10,16 @@ if (
   !process.env.DATABASE_URL?.includes('/rete_calendar_d743?')
 )
   throw Error('Use the dedicated calendar verification API and DB');
+/** 使い捨て環境の管理者パスワード（ADR 0098: 公開既定値は使えない）。 */
+function adminPassword() {
+  const value = process.env.CALENDAR_TEST_ADMIN_PASSWORD;
+  if (!value)
+    throw Error(
+      'CALENDAR_TEST_ADMIN_PASSWORD に、この環境の seed で決めた管理者パスワードを入れてください',
+    );
+  return value;
+}
+
 function client() {
   let cookie = '';
   return async (path, method = 'GET', body) => {
@@ -36,8 +46,13 @@ test('shared calendar CRUD, group grants, tags, boundaries and storage constrain
     401,
   );
   assert.equal(
-    (await admin('/auth/login', 'POST', { email: 'admin@rete.local', password: 'ReteAdmin1234!' }))
-      .status,
+    (
+      await admin('/auth/login', 'POST', {
+        email: 'admin@rete.local',
+        // d1414（ADR 0098）: 管理者の既定パスワードは使えない。使い捨て環境の seed で決めた値を渡す。
+        password: adminPassword(),
+      })
+    ).status,
     200,
   );
   assert.equal(

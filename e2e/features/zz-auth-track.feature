@@ -28,7 +28,7 @@ Feature: 認証トラックの未確認行（S-AUTH-03 / 08 / 09 / 11 / 12 / 13 
     Given バックエンド "http://127.0.0.1:3011" が稼働している
     # 管理者の接続はセッションの事前生成を再利用する。管理者がロックされると全シナリオが巻き添えになるため、
     # ここで確実に解除しておく（冪等）。id はメンバー表を引かずに seed の固定値を使う。
-    And メール "admin@rete.local"・パスワード "ReteAdmin1234!" で新しくログインした接続を "boot" に用意する
+    And メール "admin@rete.local"・パスワード "{{adminPassword}}" で新しくログインした接続を "boot" に用意する
     And 固定値 "00000000-0000-4000-a000-000000000001" を "adminId" に保存する
     And 保存セッション "boot" で PATCH "/api/v1/members/{{adminId}}/unlock" を空ボディで叩く
 
@@ -149,7 +149,7 @@ Feature: 認証トラックの未確認行（S-AUTH-03 / 08 / 09 / 11 / 12 / 13 
     When PATCH "/api/v1/members/00000000-0000-4000-a000-000000000006" を body "{\"isActive\":true}" で叩く
     Then ステータスコード 200 が返る
     # 本人がログインし、止める前に自分の情報が取れることを確かめる。
-    And seed ユーザー "tanaka@struct-pass.example"（パスワード "ReteDemo1234!"）としてログインし、セッションと自分の id を "tanaka" に保存する
+    And seed ユーザー "tanaka@struct-pass.example"（パスワード "{{adminPassword}}"）としてログインし、セッションと自分の id を "tanaka" に保存する
     When 保存セッション "tanaka" で自分の情報を確かめる
     Then ステータスコード 200 が返る
     And レスポンスの "data.email" が "tanaka@struct-pass.example" と一致する

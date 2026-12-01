@@ -19,6 +19,12 @@ interface FetchParams {
 /**
  * 一覧 + 単項目 CRUD の API 呼び出しを共通化する hook（reference の use-crud-api 踏襲）。
  * 成功/失敗の toast 通知を一元化し、各画面は items / meta / loading と操作関数だけを使う。
+ *
+ * 採用状況（2026-11 時点）: 本番 features 配下からの参照は 0。モデルの見本 CrudAnatomyDemo は
+ * 部品名と骨格を静的に描くだけで、この hook を実際には呼んでいない。それでも残しているのは、
+ * features/model/content/ui.ts の crud-consistency が「これから新設する契約適合の一覧CRUDは本 hook で組む」
+ * という第一採用ルール（正本）を定めているため。不要と判断して消すなら、先にそのルールを変える
+ * （＝方針変更）必要がある。
  */
 export function useCrudApi<T>(basePath: string, entityName: string) {
   const [items, setItems] = useState<T[]>([]);

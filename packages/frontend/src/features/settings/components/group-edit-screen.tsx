@@ -22,7 +22,7 @@ import {
   updateUserGroup,
 } from '../lib/groups-api';
 import { fetchMembers } from '../lib/members-api';
-import { apiErrorMessage } from '../lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 
 /**
  * 管理グループの編集サブ画面（set-0188・system ADMIN 専用・/settings/groups/[id]）。
@@ -83,7 +83,7 @@ export function GroupEditScreen({ groupId }: { groupId: string }) {
         setAccounts(accountList);
         setSelectedAccountIds(members.map((m) => m.accountId));
       } catch (err) {
-        if (alive()) toast.error(apiErrorMessage(err, '管理グループの読み込みに失敗しました'));
+        if (alive()) toast.error(extractErrorMessage(err, '管理グループの読み込みに失敗しました'));
       } finally {
         if (alive()) setLoading(false);
       }
@@ -104,7 +104,7 @@ export function GroupEditScreen({ groupId }: { groupId: string }) {
       },
       {
         onBusyChange: setSaving,
-        onError: (err) => toast.error(apiErrorMessage(err, '更新に失敗しました')),
+        onError: (err) => toast.error(extractErrorMessage(err, '更新に失敗しました')),
       },
     );
   }
@@ -118,7 +118,7 @@ export function GroupEditScreen({ groupId }: { groupId: string }) {
       },
       {
         onBusyChange: setMemberBusy,
-        onError: (err) => toast.error(apiErrorMessage(err, '所属ユーザーの追加に失敗しました')),
+        onError: (err) => toast.error(extractErrorMessage(err, '所属ユーザーの追加に失敗しました')),
       },
     );
   }
@@ -132,7 +132,7 @@ export function GroupEditScreen({ groupId }: { groupId: string }) {
       },
       {
         onBusyChange: setMemberBusy,
-        onError: (err) => toast.error(apiErrorMessage(err, '所属ユーザーの除外に失敗しました')),
+        onError: (err) => toast.error(extractErrorMessage(err, '所属ユーザーの除外に失敗しました')),
       },
     );
   }

@@ -54,9 +54,41 @@ export function alternateFrontendUrl(base: string = FRONTEND_URL): string | null
   }
 }
 
+/**
+ * 開発 DB の管理者パスワード（d1414・ADR 0098）。
+ *
+ * 公開リポに載っていた既定値は seed もログインも受け付けなくなった。e2e は開発 DB の実パスワードで
+ * ログインするため、値をリポジトリに書かず環境変数 E2E_ADMIN_PASSWORD で渡す。未設定のまま
+ * 既定値へ戻すと「既定値で入れる」前提が e2e 側に残るので、ここで明示的に止める。
+ */
+function requireAdminPassword(): string {
+  const value = process.env.E2E_ADMIN_PASSWORD;
+  if (!value) {
+    throw new Error(
+      'E2E_ADMIN_PASSWORD を設定してください（開発 DB の管理者パスワード）。' +
+        ' 公開既定値は seed もログインも受け付けません（ADR 0098）。',
+    );
+  }
+  return value;
+}
+
+/**
+ * 2 人目の管理者 tanaka のパスワード。新規 seed では管理者と同じ値になるため、
+ * 個別に決め直した環境だけ E2E_TANAKA_PASSWORD で上書きする。
+ */
+function tanakaPassword(): string {
+  return process.env.E2E_TANAKA_PASSWORD ?? requireAdminPassword();
+}
+
 /** seed に存在する認証情報 */
 export const CREDENTIALS = {
-  admin: { email: 'admin@rete.local', password: 'ReteAdmin1234!', key: 'admin' },
+  // d1414（ADR 0098）: 管理者のパスワードは公開既定値を使わない。開発 DB の管理者パスワードは
+  // 各自が決めた値なので、e2e は環境変数から受け取る（未設定ならここで止める＝既定値へ戻さない）。
+  admin: {
+    email: process.env.E2E_ADMIN_EMAIL ?? 'admin@rete.local',
+    password: requireAdminPassword(),
+    key: 'admin',
+  },
   /** システム MEMBER（org-change / space-scope の可視・越境シナリオで使用） */
   member: { email: 'of-admin@struct-pass.example', password: 'ReteDemo1234!', key: 'member' },
   /** システム MEMBER（非メンバー PJ のチャネルが見えないこと＝S-SPC-05） */
@@ -65,8 +97,16 @@ export const CREDENTIALS = {
   newcomer: { email: 'newcomer@struct-pass.example', password: 'ReteDemo1234!', key: 'newcomer' },
   /** cmn-0139: mfa-login.feature 専用。seed 固定・MFA 無効で焼き込み、シナリオ内 setup→confirm→teardown disable。*/
   mfaUser: { email: 'mfa-user@rete.local', password: 'ReteDemo1234!', key: 'mfaUser' },
-  /** cmn-0140: org-change.feature 退職ロック対象。システム ADMIN（bootstrap admin との2名体制でロックしても管理者ゼロにならない）。 */
-  tanaka: { email: 'tanaka@struct-pass.example', password: 'ReteDemo1234!', key: 'tanaka' },
+  /**
+   * cmn-0140: org-change.feature 退職ロック対象。システム ADMIN（bootstrap admin との2名体制で
+   * ロックしても管理者ゼロにならない）。d1414: ADMIN はデモ共通値ではなく管理者パスワードで作るため、
+   * ここも環境変数から受け取る。
+   */
+  tanaka: {
+    email: 'tanaka@struct-pass.example',
+    password: tanakaPassword(),
+    key: 'tanaka',
+  },
 } as const;
 
 /** メールアドレスで CREDENTIALS エントリを引く（seed 未存在は throw）。散在していた Object.values(CREDENTIALS).find の単一ソース（cmn-0161）。 */

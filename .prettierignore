@@ -59,3 +59,7 @@ plans/
 # Next.js が型生成のたびに書き換える生成物。公開CIは typegen の後に format:check を走らせるため、
 # 生成物の引用符・改行を整形対象にすると必ず赤になる（中身は Next が管理する）。
 packages/frontend/next-env.d.ts
+
+# UI 証跡（スクショ・観測 JSON・検証スクリプト）。決定の記録としてそのまま残すもので、
+# 整形すると撮影時の実測値や改行が変わる。整形対象外（d1356）。
+.ui-evidence/

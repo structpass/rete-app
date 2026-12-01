@@ -46,8 +46,16 @@ on:
 # 同一ブランチへ連続 push した時は最新のみ走らせる（無料枠の節約）。
 # group に event_name を混ぜ、workflow_dispatch の手動 run と push 起因の run が
 # 互いを巻き添えキャンセルしないようにする（cmn-0231 LOW2）。
+# d1355: group に sha（inputs.checkout_ref || github.sha）を混ぜていたため、commit ごとに別 group になり
+# cancel-in-progress が一度も効いていなかった（同じ枝へ 3 回 push すると 3 本が最後まで走る）。
+# 打ち切りたい単位は「枝ごとの最新」なので、sha は group に入れない。
+# d1355: さらに github.workflow（呼び出し元のワークフロー名）を混ぜる。workflow_call の github context は
+# 常に**呼び出し元**のもの（GitHub Docs「the github context is always associated with the caller workflow」）
+# なので、これが無いと deploy.yml（CI/CD）経由の Test と standalone の Test が push 起点で同じ group に
+# なり、片方（配備側の検査）が cancel-in-progress で取り消されうる。名前を混ぜれば
+# 「standalone の連続 push は最新だけ」「CI/CD 内の検査は独立」の両方が保たれる。
 concurrency:
-  group: test-${{ github.event_name }}-${{ github.ref }}-${{ inputs.checkout_ref || github.sha }}
+  group: test-${{ github.event_name }}-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 # 読み取りのみ。新規シークレット・外部サービスは追加しない。

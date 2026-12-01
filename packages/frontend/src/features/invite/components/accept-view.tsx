@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { acceptInvite } from '@/features/settings/lib/invites-api';
-import { apiErrorMessage } from '@/features/settings/lib/api-error';
+import { extractErrorMessage } from '@/lib/error-utils';
 import { usePasswordPolicy } from '@/features/auth/hooks/use-password-policy';
 import { PasswordPolicyChecklist } from '@/features/auth/components/password-policy-checklist';
 
@@ -71,7 +71,7 @@ export function AcceptView() {
         // パスワードポリシー違反（422）は token 有効性と無関係。サーバのポリシー違反文言を
         // そのまま見せ、ユーザーがパスワードを直せるようにする（再送依頼に化けさせない・code-review HIGH）。
         setError(
-          apiErrorMessage(
+          extractErrorMessage(
             err,
             'パスワードがポリシーを満たしていません。入力内容をご確認ください。',
           ),

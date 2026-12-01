@@ -19,8 +19,8 @@ import {
 import {
   alternateFrontendUrl,
   BASE_URL,
-  createAuthenticatedContext,
   CREDENTIALS,
+  createAuthenticatedContext,
   frontendCookies,
   FRONTEND_URL,
 } from './auth';
@@ -350,7 +350,9 @@ export const test = base.extend<{ world: World; screen: Screen; screenFaults: Sc
       createdIds: [],
       deferredSteps: [],
       touchesFileSettings: false,
-      uniqueNames: {},
+      // d1414: 管理者パスワードは環境変数由来（support/auth.ts の CREDENTIALS.admin）。
+      // feature からは `{{adminPassword}}` で引く（値を feature に書かない）。
+      uniqueNames: { adminPassword: CREDENTIALS.admin.password },
       // 後始末（このシナリオの最後）で作り直す。控えの実体は verified-cases.ts が持つ。
       verifiedCases: [],
       heldCases: [],

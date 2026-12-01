@@ -7,7 +7,7 @@ import type { MembershipDto } from '@rete/shared';
 import type { Account } from '@/features/tasks/lib/api';
 import { DeskMembershipScopeModal } from '../components/desk-membership-scope-modal';
 
-/** axios.isAxiosError が true になる backend error shape 付きエラー（desk-group-manage-modal.test.tsx と同方針）。 */
+/** axios.isAxiosError が true になる backend error shape 付きエラー（同じ形のテストで共通に使う下ごしらえ）。 */
 const axiosError = (message: string) =>
   Object.assign(new Error(message), {
     isAxiosError: true,

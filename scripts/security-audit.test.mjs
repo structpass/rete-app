@@ -39,6 +39,31 @@ test('network failure or missing inventory never becomes a clean audit', () => {
     assert.throws(() => evaluateAudit(value, []));
   }
 });
+test('a completed npm audit can report zero advisories for a nonempty dependency tree', () => {
+  const clean = {
+    advisories: {},
+    metadata: {
+      totalDependencies: 1337,
+      vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0 },
+    },
+  };
+  assert.deepEqual(evaluateAudit(clean, []), { failures: [], accepted: [] });
+  assert.throws(() =>
+    evaluateAudit({ ...clean, metadata: { ...clean.metadata, totalDependencies: 0 } }, []),
+  );
+  assert.throws(() =>
+    evaluateAudit(
+      {
+        ...clean,
+        metadata: {
+          ...clean.metadata,
+          vulnerabilities: { ...clean.metadata.vulnerabilities, high: 1 },
+        },
+      },
+      [],
+    ),
+  );
+});
 test('filtered or malformed advisories cannot hide a nonzero vulnerability count', () => {
   // 中身が空の所見は、集計に件数が立っていれば通してはいけない。
   for (const advisories of [{}, []]) {
